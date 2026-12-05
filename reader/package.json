@@ -1,0 +1,20 @@
+{
+  "name": "code-reader",
+  "version": "0.1.0",
+  "description": "A read-only code viewer for reading and navigating code: hover cards, go to definition, peek, references, find, sticky scroll, folding. No dependencies.",
+  "type": "module",
+  "main": "dist/code-reader.js",
+  "module": "dist/code-reader.js",
+  "exports": {
+    ".": "./dist/code-reader.js",
+    "./src": "./src/index.js"
+  },
+  "files": ["dist", "src", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "check": "node build.mjs && node tools/check.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}

@@ -1,0 +1,33 @@
+{
+  "name": "agentfindings",
+  "version": "0.1.0",
+  "description": "A local viewer that turns code-investigation results into a page a person can check: routes, how sure each hop is, what was cut, what was not looked at, and whether the index was stale.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "agentfindings": "bin/agentfindings.mjs",
+    "afind": "bin/agentfindings.mjs"
+  },
+  "files": [
+    "bin",
+    "core",
+    "src",
+    "viewer",
+    "reader/src",
+    "reader/build.mjs",
+    "reader/package.json",
+    "reader/README.md",
+    "reader/LICENSE",
+    "schemas",
+    "docs",
+    "skill"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\" \"reader/test/*.test.mjs\"",
+    "check:reader": "node reader/build.mjs && node reader/tools/check.mjs",
+    "demo": "node bin/agentfindings.mjs build examples/demo -o examples/demo.html"
+  }
+}

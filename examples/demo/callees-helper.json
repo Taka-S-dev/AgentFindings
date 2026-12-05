@@ -1,0 +1,40 @@
+{
+  "caller": "helper",
+  "file": "lib/ops.c",
+  "line": 8,
+  "depth": 1,
+  "callees": [
+    {
+      "name": "log_msg",
+      "call_line": 8,
+      "kind": "func",
+      "def": {
+        "file": "lib/store.c",
+        "line": 3
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "int helper(int x) { if (x < 0) log_msg(\"bad value %d\", x); return store(x); }"
+    },
+    {
+      "name": "store",
+      "call_line": 8,
+      "kind": "func",
+      "def": {
+        "file": "lib/store.c",
+        "line": 1
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "int helper(int x) { if (x < 0) log_msg(\"bad value %d\", x); return store(x); }"
+    }
+  ],
+  "excluded": {},
+  "warnings": [
+    "warning: the gtags and ctags indexes are older than some sources, so code added since may be missing; update it with `<cli> index --update`"
+  ]
+}

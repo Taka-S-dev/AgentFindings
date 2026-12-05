@@ -1,0 +1,80 @@
+{
+  "agentfindings": "investigation/1",
+  "title": "関数 main から関数 commit() への呼び出しの道",
+  "question": "関数 main から関数 commit() が呼ばれる道を全部挙げ、同じ名前で 2 つある commit() のどちらに届くかを知りたい",
+  "root": "tree",
+  "updated": "2026-11-30T02:10:00+09:00",
+  "status": "open",
+  "conclusion": {
+    "text": "普通のビルド（USE_FAST を定義しない）では main → run → helper → store → commit（lib/store.c）の道を通る。USE_FAST を定義したときだけ main → fast_path → commit（lib/store2.c の static）を通る。run から o->read を通って file_read → helper に入る道もありうるが、これは関数ポインタなので、どちらの関数が入るかは pick_ops の引数で決まる。",
+    "status": "likely",
+    "confidence": "medium",
+    "claims": ["c1", "c2", "c3"]
+  },
+  "inputs": [
+    { "file": "status.json", "command": "<cli> status --json" },
+    { "file": "path-main-commit.json", "command": "<cli> path main commit --all --json" },
+    { "file": "callers-commit.json", "command": "<cli> callers commit --depth 3 --json" },
+    { "file": "context-run.json", "command": "<cli> context run --json" },
+    { "file": "callees-helper.json", "command": "<cli> callees helper --json" }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "text": "store が呼ぶ commit は lib/store.c の定義で、lib/store2.c の static な commit ではない",
+      "status": "verified",
+      "evidence": ["lib/store.c:1"],
+      "how": "callers commit の行が、store からの呼び出しの届く先を lib/store.c と指している。lib/store2.c の commit は static なので store.c からは見えない"
+    },
+    {
+      "id": "c2",
+      "text": "fast_path は #ifdef USE_FAST の中からしか呼ばれない",
+      "status": "verified",
+      "evidence": ["src/main.c:5"],
+      "how": "path の 1 段目の条件が #if USE_FAST で、USE_FAST は木のどこでも定義されない（たぶん切れている）"
+    },
+    {
+      "id": "c3",
+      "text": "run の o->read は file_read か mem_read のどちらか。file_read なら helper を通って commit に届く",
+      "status": "hypothesis",
+      "evidence": ["src/main.c:2", { "file": "lib/ops.c", "line": 2, "func": "file_read" }],
+      "how": ""
+    },
+    {
+      "id": "c4",
+      "text": "helper は x < 0 のときだけ log_msg を呼ぶ",
+      "status": "read",
+      "evidence": ["lib/ops.c:8"]
+    },
+    {
+      "id": "c5",
+      "text": "commit は x をそのまま返すだけで、副作用は無い",
+      "status": "verified",
+      "evidence": ["lib/store.c:2"]
+    }
+  ],
+  "reads": [
+    { "file": "src/main.c", "start": 1, "end": 11, "func": "main", "purpose": "main と run の本文。#ifdef の枝を見るため" },
+    { "file": "lib/ops.c", "start": 1, "end": 8, "purpose": "file_ops / mem_ops の表と helper" }
+  ],
+  "questions": [
+    { "id": "q1", "text": "本番のビルドで USE_FAST は定義されるか（ビルドの設定を見ていない）", "status": "open" },
+    { "id": "q2", "text": "lib/store2.c の commit は、ほかのファイルから呼ばれるか", "status": "answered", "answer": "static なので store2.c の中だけ。呼んでいるのは fast_path だけ", "claims": ["c2"] }
+  ],
+  "cuts": [
+    { "text": "ビルドの設定（Makefile や -D の指定）は見ていない", "why": "今回はコードの中のつながりだけを問いにした" },
+    { "text": "mem_read 側の道は追っていない", "why": "値を返すだけで commit に届かないことを本文で見たため" }
+  ],
+  "next": [
+    "ビルドの設定で USE_FAST を確かめる（--config でビルドの設定を渡して path を取り直す）",
+    "索引が古いので、作り直してから path を取り直す"
+  ],
+  "notes": [
+    { "target": { "func": "pick_ops" }, "text": "n が 0 なら mem_ops、それ以外は file_ops を返す" }
+  ],
+  "log": [
+    { "at": "2026-11-30T02:00:00+09:00", "text": "status を見た。索引が古い（lib/store.c が索引より新しい）" },
+    { "at": "2026-11-30T02:03:00+09:00", "text": "path --all で 3 本の道を見つけた" },
+    { "at": "2026-11-30T02:08:00+09:00", "text": "commit が 2 つあるので callers の届く先で分けた" }
+  ]
+}

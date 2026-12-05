@@ -1,0 +1,90 @@
+{
+  "func": "run",
+  "def": {
+    "file": "src/main.c",
+    "line": 2,
+    "kind": "func",
+    "text": "static int run(struct ops *o, int x) { if (x > 0) return o->read(x); return helper(x); }",
+    "sig": "static int run(struct ops *o, int x)"
+  },
+  "defs": 1,
+  "body": [
+    {
+      "start_line": 2,
+      "end_line": 2,
+      "text": "static int run(struct ops *o, int x) { if (x > 0) return o->read(x); return helper(x); }"
+    }
+  ],
+  "lines": 1,
+  "callees": [
+    {
+      "name": "helper",
+      "call_line": 2,
+      "kind": "func",
+      "def": {
+        "file": "lib/ops.c",
+        "line": 8
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "static int run(struct ops *o, int x) { if (x > 0) return o->read(x); return helper(x); }"
+    }
+  ],
+  "through": [
+    {
+      "line": 2,
+      "call": "static int run(struct ops *o, int x) { if (x > 0) return o->read(x); return helper(x); }",
+      "struct": "ops",
+      "targets": [
+        "file_read",
+        "mem_read"
+      ]
+    }
+  ],
+  "callers": [
+    {
+      "func": "main",
+      "file": "src/main.c",
+      "line": 3,
+      "call_line": 8,
+      "cond": {
+        "if": [
+          "else of USE_FAST"
+        ],
+        "unset": [
+          "USE_FAST"
+        ]
+      },
+      "text": "for (int i = 0; i < argc; i++) run(o, i);"
+    }
+  ],
+  "types": [
+    {
+      "name": "ops",
+      "def": {
+        "file": "lib/ops.h",
+        "line": 1
+      },
+      "members": 4,
+      "func_ptrs": 4
+    }
+  ],
+  "sections": [
+    {
+      "name": "callees",
+      "state": "ok"
+    },
+    {
+      "name": "through",
+      "state": "ok"
+    },
+    {
+      "name": "callers",
+      "state": "ok"
+    }
+  ],
+  "warnings": [
+    "warning: the gtags and ctags indexes are older than some sources, so code added since may be missing; update it with `<cli> index --update`"
+  ]
+}

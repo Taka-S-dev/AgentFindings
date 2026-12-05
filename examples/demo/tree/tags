@@ -1,0 +1,19 @@
+!_TAG_FILE_FORMAT	2	/extended format; --format=1 will not append ;" to lines/
+!_TAG_FILE_SORTED	1	/0=unsorted, 1=sorted, 2=foldcase/
+commit	lib/store.c	/^int commit(int x) { return x; }$/;"	f	line:2
+commit	lib/store2.c	/^static int commit(int x) { return -x; }$/;"	f	line:1	file:
+fast_path	lib/store2.c	/^int fast_path(int x) { return commit(x); }$/;"	f	line:2
+file_ops	lib/ops.c	/^static struct ops file_ops = { .read = file_read, .write = file_write };$/;"	v	line:5	typeref:struct:ops	file:
+file_read	lib/ops.c	/^static int file_read(int x) { return helper(x) + 1; }$/;"	f	line:2	file:
+file_write	lib/ops.c	/^static int file_write(int x) { return log_msg("write %d", x); }$/;"	f	line:4	file:
+helper	lib/ops.c	/^int helper(int x) { if (x < 0) log_msg("bad value %d", x); return store(x); }$/;"	f	line:8
+log_msg	lib/store.c	/^int log_msg(const char *f, int v) { return v; }$/;"	f	line:3
+main	src/main.c	/^int main(int argc, char **argv) {$/;"	f	line:3
+mem_ops	lib/ops.c	/^static struct ops mem_ops = { mem_read, 0 };$/;"	v	line:6	typeref:struct:ops	file:
+mem_read	lib/ops.c	/^static int mem_read(int x) { return x * 2; }$/;"	f	line:3	file:
+ops	lib/ops.h	/^struct ops { int (*read)(int); int (*write)(int); };$/;"	s	line:1
+pick_ops	lib/ops.c	/^struct ops *pick_ops(int n) { return n ? &file_ops : &mem_ops; }$/;"	f	line:7
+read	lib/ops.h	/^struct ops { int (*read)(int); int (*write)(int); };$/;"	m	line:1	struct:ops
+run	src/main.c	/^static int run(struct ops *o, int x) { if (x > 0) return o->read(x); return helper(x); }$/;"	f	line:2	file:
+store	lib/store.c	/^int store(int x) { return commit(x); }$/;"	f	line:1
+write	lib/ops.h	/^struct ops { int (*read)(int); int (*write)(int); };$/;"	m	line:1	struct:ops

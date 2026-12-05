@@ -1,0 +1,23 @@
+html, body { margin: 0; height: 100%; font: 13px system-ui, "Segoe UI", sans-serif; }
+body.dark { background: #141518; color: #d4d4d4; }
+body.light { background: #f3f3f3; color: #1f1f1f; }
+body { display: flex; flex-direction: column; }
+header { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+header .hint { opacity: 0.65; flex: 1; }
+button { font: inherit; color: inherit; background: rgba(128, 128, 128, 0.15); border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+main { flex: 1; display: flex; min-height: 0; }
+nav { width: 280px; border-right: 1px solid rgba(128, 128, 128, 0.3); display: flex; flex-direction: column; }
+nav .switch { display: flex; gap: 4px; padding: 6px 8px; }
+nav .switch button.on { border-color: #3794ff; }
+nav .pane { flex: 1; min-height: 0; }
+nav .pane[hidden] { display: none; }
+#reader { flex: 1; min-width: 0; height: 100%; }
+aside { width: 220px; padding: 8px 12px; border-left: 1px solid rgba(128, 128, 128, 0.3); overflow: auto; }
+aside h2 { font-size: 12px; margin: 0 0 6px; opacity: 0.7; }
+aside ul { list-style: none; padding: 0; margin: 0; font: 12px ui-monospace, Consolas, monospace; }
+#log { font-size: 12px; opacity: 0.8; }
+.demo-badge { border: 1px solid currentColor; border-radius: 4px; padding: 1px 6px; color: var(--cr-fg); }
+.demo-low { color: #f2788a; }
+.demo-ok { color: #5fcf9a; }
+.demo-stripe-low { background: repeating-linear-gradient(180deg, #f2788a 0 2px, transparent 2px 5px); }
+.demo-stripe-high { background: var(--cr-fg); }

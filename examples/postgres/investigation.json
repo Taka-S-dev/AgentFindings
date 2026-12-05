@@ -1,0 +1,84 @@
+{
+  "agentfindings": "investigation/1",
+  "title": "ExecInsert から heap_insert にどう届くか",
+  "question": "INSERT の実行（ExecInsert）から、heap にタプルを書く heap_insert まで、どの関数を通って届くか",
+  "root": "/work/postgres",
+  "updated": "2026-11-30T02:40:00+09:00",
+  "status": "open",
+  "conclusion": {
+    "text": "ExecInsert は table_tuple_insert（普通の INSERT）か table_tuple_insert_speculative（ON CONFLICT）を呼ぶ。その中のテーブル AM の関数ポインタ（rd_tableam->tuple_insert / tuple_insert_speculative）を通って、heap では heapam_methods に登録された heapam_tuple_insert / heapam_tuple_insert_speculative に入り、そこで heap_insert を呼ぶ。関数ポインタの段は、型を確かめずにメンバーの名前だけでつないだもの（low）なので、heap 以外のテーブル AM では別の関数に行く。",
+    "status": "likely",
+    "confidence": "low",
+    "claims": ["c1", "c2", "c3", "c4"]
+  },
+  "inputs": [
+    { "file": "status.json", "command": "<cli> status --json" },
+    { "file": "path-ExecInsert-heap_insert.json", "command": "<cli> path ExecInsert heap_insert --all --json" },
+    { "file": "callers-heap_insert.json", "command": "<cli> callers heap_insert --depth 2 --json" },
+    { "file": "callees-ExecInsert.json", "command": "<cli> callees ExecInsert --json" },
+    { "file": "context-heap_insert.json", "command": "<cli> context heap_insert --json" },
+    { "file": "refs-rd_tableam.json", "command": "<cli> refs rd_tableam --assign --json" },
+    { "file": "structure-access.json", "command": "<cli> structure src/backend/access --json" }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "text": "ExecInsert は table_tuple_insert_speculative を nodeModifyTable.c:1223 で、table_tuple_insert を 1264 で呼ぶ",
+      "status": "verified",
+      "evidence": ["src/backend/executor/nodeModifyTable.c:1223", "src/backend/executor/nodeModifyTable.c:1264"],
+      "how": "callees ExecInsert の high の行と、path の 1 段目が同じ行を指している"
+    },
+    {
+      "id": "c2",
+      "text": "heapam_tuple_insert と heapam_tuple_insert_speculative は heap_insert を直接呼ぶ",
+      "status": "verified",
+      "evidence": ["src/backend/access/heap/heapam_handler.c:264", "src/backend/access/heap/heapam_handler.c:287"],
+      "how": "callers heap_insert の 1 段目の行。path の 3 段目（high）とも一致する"
+    },
+    {
+      "id": "c3",
+      "text": "heapam_tuple_insert と heapam_tuple_insert_speculative は、関数ポインタの表 heapam_methods に登録されている",
+      "status": "verified",
+      "evidence": ["src/backend/access/heap/heapam_handler.c:2663", "src/backend/access/heap/heapam_handler.c:2664"],
+      "how": "callers heap_insert --depth 2 の 2 段目に、表（heapam_methods）からの登録として出ている"
+    },
+    {
+      "id": "c4",
+      "text": "table_tuple_insert の rel->rd_tableam->tuple_insert は、heap のテーブルでは heapam_methods を指す",
+      "status": "hypothesis",
+      "evidence": ["src/include/access/tableam.h:1391", "src/backend/utils/cache/relcache.c:1812", "src/backend/utils/cache/relcache.c:2023"],
+      "how": "rd_tableam に入れているのは InitTableAmRoutine と formrdesc の 2 か所。どちらが heapam_methods を返すかは、GetTableAmRoutine の中を読んでいないので確かめていない"
+    },
+    {
+      "id": "c5",
+      "text": "ON CONFLICT のときは、挿入の後に table_tuple_complete_speculative で確定させる",
+      "status": "read",
+      "evidence": ["src/backend/executor/nodeModifyTable.c:1236"]
+    }
+  ],
+  "reads": [
+    { "file": "src/backend/access/heap/heapam.c", "start": 2133, "end": 2334, "func": "heap_insert", "purpose": "context heap_insert の本文（一部は飛ばしてある）" },
+    { "file": "src/include/access/tableam.h", "start": 1385, "end": 1415, "purpose": "table_tuple_insert と _speculative の中身" }
+  ],
+  "questions": [
+    { "id": "q1", "text": "heap 以外のテーブル AM（拡張）が登録されていたら、そちらの tuple_insert に行く。この木に heap 以外の AM はあるか", "status": "open" },
+    { "id": "q2", "text": "外部テーブルへの INSERT（ri_FdwRoutine->ExecForeignInsert）は heap_insert に届くか", "status": "open" }
+  ],
+  "cuts": [
+    { "text": "toast と catalog からの道（toast_save_datum、simple_heap_insert）は追っていない", "why": "今回の問いは ExecInsert からの道だけ" },
+    { "text": "heap_multi_insert（COPY の道）は見ていない", "why": "ExecInsert からは呼ばれない" }
+  ],
+  "next": [
+    "targets tuple_insert --type TableAmRoutine で、関数ポインタの行き先を型で確かめる（いまは名前だけでつないだ low）",
+    "GetTableAmRoutine と GetHeapamTableAmRoutine の本文を読み、c4 を確かめる",
+    "ExecForeignInsert の行き先を targets で引く（q2）"
+  ],
+  "notes": [
+    { "target": { "func": "table_tuple_insert" }, "text": "インライン関数。rel->rd_tableam->tuple_insert をそのまま呼ぶだけ" }
+  ],
+  "log": [
+    { "at": "2026-11-30T02:20:00+09:00", "text": "status: gtags は新しい。ctags の索引は無い（targets と members は使えない）" },
+    { "at": "2026-11-30T02:25:00+09:00", "text": "path --all で 2 本。どちらも関数ポインタの段が low" },
+    { "at": "2026-11-30T02:35:00+09:00", "text": "callers --depth 2 で heapam_methods への登録を確かめた" }
+  ]
+}

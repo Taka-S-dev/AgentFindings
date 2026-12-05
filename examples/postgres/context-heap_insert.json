@@ -1,0 +1,502 @@
+{
+  "func": "heap_insert",
+  "def": {
+    "file": "src/backend/access/heap/heapam.c",
+    "line": 2152,
+    "kind": "func",
+    "text": "heap_insert(Relation relation, HeapTuple tup, CommandId cid,",
+    "sig": "void heap_insert(Relation relation, HeapTuple tup, CommandId cid, int options, BulkInsertState bistate)",
+    "doc": "\theap_insert\t\t- insert tuple into a heap The new tuple is stamped with current transaction ID and the specified command ID. See table_tuple_insert for comments about most of the input flags, except that this routine directly takes a tuple rather than a slot. There's corresponding HEAP_INSERT_ options to all the TABLE_INSERT_ options, and there additionally is HEAP_INSERT_SPECULATIVE which is us..."
+  },
+  "defs": 1,
+  "body": [
+    {
+      "start_line": 2133,
+      "end_line": 2156,
+      "text": "/*\n *\theap_insert\t\t- insert tuple into a heap\n *\n * The new tuple is stamped with current transaction ID and the specified\n * command ID.\n *\n * See table_tuple_insert for comments about most of the input flags, except\n * that this routine directly takes a tuple rather than a slot.\n *\n * There's corresponding HEAP_INSERT_ options to all the TABLE_INSERT_\n * options, and there additionally is HEAP_INSERT_SPECULATIVE which is used to\n * implement table_tuple_insert_speculative().\n *\n * On return the header fields of *tup are updated to match the stored tuple;\n * in particular tup->t_self receives the actual TID where the tuple was\n * stored.  But note that any toasting of fields within the tuple data is NOT\n * reflected into *tup.\n */\nvoid\nheap_insert(Relation relation, HeapTuple tup, CommandId cid,\n\t\t\tint options, BulkInsertState bistate)\n{\n\tTransactionId xid = GetCurrentTransactionId();\n\tHeapTuple\theaptup;"
+    },
+    {
+      "start_line": 2157,
+      "end_line": 2163,
+      "elided": true
+    },
+    {
+      "start_line": 2164,
+      "end_line": 2166,
+      "text": "\n\tAssertHasSnapshotForToast(relation);\n"
+    },
+    {
+      "start_line": 2167,
+      "end_line": 2171,
+      "elided": true
+    },
+    {
+      "start_line": 2172,
+      "end_line": 2174,
+      "text": "\t */\n\theaptup = heap_prepare_insert(relation, tup, xid, cid, options);\n"
+    },
+    {
+      "start_line": 2175,
+      "end_line": 2177,
+      "elided": true
+    },
+    {
+      "start_line": 2178,
+      "end_line": 2180,
+      "text": "\t */\n\tbuffer = RelationGetBufferForTuple(relation, heaptup->t_len,\n\t\t\t\t\t\t\t\t\t   InvalidBuffer, options, bistate,"
+    },
+    {
+      "start_line": 2181,
+      "end_line": 2197,
+      "elided": true
+    },
+    {
+      "start_line": 2198,
+      "end_line": 2200,
+      "text": "\t */\n\tCheckForSerializableConflictIn(relation, NULL, InvalidBlockNumber);\n"
+    },
+    {
+      "start_line": 2201,
+      "end_line": 2202,
+      "elided": true
+    },
+    {
+      "start_line": 2203,
+      "end_line": 2213,
+      "text": "\n\tRelationPutHeapTuple(relation, buffer, heaptup,\n\t\t\t\t\t\t (options & HEAP_INSERT_SPECULATIVE) != 0);\n\n\tif (PageIsAllVisible(BufferGetPage(buffer)))\n\t{\n\t\tall_visible_cleared = true;\n\t\tPageClearAllVisible(BufferGetPage(buffer));\n\t\tvisibilitymap_clear(relation,\n\t\t\t\t\t\t\tItemPointerGetBlockNumber(&(heaptup->t_self)),\n\t\t\t\t\t\t\tvmbuffer, VISIBILITYMAP_VALID_BITS);"
+    },
+    {
+      "start_line": 2214,
+      "end_line": 2225,
+      "elided": true
+    },
+    {
+      "start_line": 2226,
+      "end_line": 2228,
+      "text": "\n\tMarkBufferDirty(buffer);\n"
+    },
+    {
+      "start_line": 2229,
+      "end_line": 2242,
+      "elided": true
+    },
+    {
+      "start_line": 2243,
+      "end_line": 2245,
+      "text": "\t\tif (RelationIsAccessibleInLogicalDecoding(relation))\n\t\t\tlog_heap_new_cid(relation, heaptup);\n"
+    },
+    {
+      "start_line": 2246,
+      "end_line": 2249,
+      "elided": true
+    },
+    {
+      "start_line": 2250,
+      "end_line": 2253,
+      "text": "\t\t */\n\t\tif (ItemPointerGetOffsetNumber(&(heaptup->t_self)) == FirstOffsetNumber &&\n\t\t\tPageGetMaxOffsetNumber(page) == FirstOffsetNumber)\n\t\t{"
+    },
+    {
+      "start_line": 2254,
+      "end_line": 2262,
+      "elided": true
+    },
+    {
+      "start_line": 2263,
+      "end_line": 2265,
+      "text": "\t\t\txlrec.flags |= XLH_INSERT_IS_SPECULATIVE;\n\t\tAssert(ItemPointerGetBlockNumber(&heaptup->t_self) == BufferGetBlockNumber(buffer));\n"
+    },
+    {
+      "start_line": 2266,
+      "end_line": 2275,
+      "elided": true
+    },
+    {
+      "start_line": 2276,
+      "end_line": 2278,
+      "text": "\n\t\t\tif (IsToastRelation(relation))\n\t\t\t\txlrec.flags |= XLH_INSERT_ON_TOAST_RELATION;"
+    },
+    {
+      "start_line": 2279,
+      "end_line": 2279,
+      "elided": true
+    },
+    {
+      "start_line": 2280,
+      "end_line": 2283,
+      "text": "\n\t\tXLogBeginInsert();\n\t\tXLogRegisterData(&xlrec, SizeOfHeapInsert);\n"
+    },
+    {
+      "start_line": 2284,
+      "end_line": 2291,
+      "elided": true
+    },
+    {
+      "start_line": 2292,
+      "end_line": 2293,
+      "text": "\t\t */\n\t\tXLogRegisterBuffer(0, buffer, REGBUF_STANDARD | bufflags);"
+    },
+    {
+      "start_line": 2294,
+      "end_line": 2333,
+      "elided": true
+    },
+    {
+      "start_line": 2334,
+      "end_line": 2334,
+      "text": "}"
+    }
+  ],
+  "lines": 202,
+  "callees": [
+    {
+      "name": "GetCurrentTransactionId",
+      "call_line": 2155,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/transam/xact.c",
+        "line": 456
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "TransactionId xid = GetCurrentTransactionId();"
+    },
+    {
+      "name": "AssertHasSnapshotForToast",
+      "call_line": 2165,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/heap/heapam.c",
+        "line": 225
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "AssertHasSnapshotForToast(relation);"
+    },
+    {
+      "name": "heap_prepare_insert",
+      "call_line": 2173,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/heap/heapam.c",
+        "line": 2343
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "heaptup = heap_prepare_insert(relation, tup, xid, cid, options);"
+    },
+    {
+      "name": "RelationGetBufferForTuple",
+      "call_line": 2179,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/heap/hio.c",
+        "line": 500
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "buffer = RelationGetBufferForTuple(relation, heaptup->t_len,"
+    },
+    {
+      "name": "CheckForSerializableConflictIn",
+      "call_line": 2199,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/storage/lmgr/predicate.c",
+        "line": 4345
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "CheckForSerializableConflictIn(relation, NULL, InvalidBlockNumber);"
+    },
+    {
+      "name": "RelationPutHeapTuple",
+      "call_line": 2204,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/heap/hio.c",
+        "line": 35
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "RelationPutHeapTuple(relation, buffer, heaptup,"
+    },
+    {
+      "name": "PageIsAllVisible",
+      "call_line": 2207,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/bufpage.h",
+        "line": 456
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "if (PageIsAllVisible(BufferGetPage(buffer)))"
+    },
+    {
+      "name": "BufferGetPage",
+      "call_line": 2207,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/bufmgr.h",
+        "line": 470
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "if (PageIsAllVisible(BufferGetPage(buffer)))"
+    },
+    {
+      "name": "PageClearAllVisible",
+      "call_line": 2210,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/bufpage.h",
+        "line": 466
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "PageClearAllVisible(BufferGetPage(buffer));",
+      "when": [
+        "if PageIsAllVisible(BufferGetPage(buffer))"
+      ]
+    },
+    {
+      "name": "visibilitymap_clear",
+      "call_line": 2211,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/heap/visibilitymap.c",
+        "line": 141
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "visibilitymap_clear(relation,",
+      "when": [
+        "if PageIsAllVisible(BufferGetPage(buffer))"
+      ]
+    },
+    {
+      "name": "ItemPointerGetBlockNumber",
+      "call_line": 2212,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/itemptr.h",
+        "line": 103
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ItemPointerGetBlockNumber(&(heaptup->t_self)),",
+      "when": [
+        "if PageIsAllVisible(BufferGetPage(buffer))"
+      ]
+    },
+    {
+      "name": "MarkBufferDirty",
+      "call_line": 2227,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/storage/buffer/bufmgr.c",
+        "line": 3063
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "MarkBufferDirty(buffer);"
+    },
+    {
+      "name": "log_heap_new_cid",
+      "call_line": 2244,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/heap/heapam.c",
+        "line": 9160
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "log_heap_new_cid(relation, heaptup);",
+      "when": [
+        "if RelationNeedsWAL(relation)",
+        "if RelationIsAccessibleInLogicalDecoding(relation)"
+      ]
+    },
+    {
+      "name": "ItemPointerGetOffsetNumber",
+      "call_line": 2251,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/itemptr.h",
+        "line": 124
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "if (ItemPointerGetOffsetNumber(&(heaptup->t_self)) == FirstOffsetNumber &&",
+      "when": [
+        "if RelationNeedsWAL(relation)"
+      ]
+    },
+    {
+      "name": "PageGetMaxOffsetNumber",
+      "call_line": 2252,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/bufpage.h",
+        "line": 398
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "PageGetMaxOffsetNumber(page) == FirstOffsetNumber)",
+      "when": [
+        "if RelationNeedsWAL(relation)"
+      ]
+    },
+    {
+      "name": "BufferGetBlockNumber",
+      "call_line": 2264,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/storage/buffer/bufmgr.c",
+        "line": 4357
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "Assert(ItemPointerGetBlockNumber(&heaptup->t_self) == BufferGetBlockNumber(buffer));",
+      "when": [
+        "if RelationNeedsWAL(relation)"
+      ]
+    },
+    {
+      "name": "IsToastRelation",
+      "call_line": 2277,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/catalog/catalog.c",
+        "line": 206
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "if (IsToastRelation(relation))",
+      "when": [
+        "if RelationNeedsWAL(relation)",
+        "if RelationIsLogicallyLogged(relation) && !(opti..."
+      ]
+    },
+    {
+      "name": "XLogBeginInsert",
+      "call_line": 2281,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/transam/xloginsert.c",
+        "line": 153
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "XLogBeginInsert();",
+      "when": [
+        "if RelationNeedsWAL(relation)"
+      ]
+    },
+    {
+      "name": "XLogRegisterData",
+      "call_line": 2282,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/transam/xloginsert.c",
+        "line": 369
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "XLogRegisterData(&xlrec, SizeOfHeapInsert);",
+      "when": [
+        "if RelationNeedsWAL(relation)"
+      ]
+    },
+    {
+      "name": "XLogRegisterBuffer",
+      "call_line": 2293,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/transam/xloginsert.c",
+        "line": 246
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "XLogRegisterBuffer(0, buffer, REGBUF_STANDARD | bufflags);",
+      "when": [
+        "if RelationNeedsWAL(relation)"
+      ]
+    }
+  ],
+  "callers": [
+    {
+      "func": "toast_save_datum",
+      "file": "src/backend/access/common/toast_internals.c",
+      "line": 118,
+      "call_line": 314,
+      "when": [
+        "in loop"
+      ],
+      "text": "heap_insert(toastrel, toasttup, mycid, options, NULL);"
+    },
+    {
+      "func": "simple_heap_insert",
+      "file": "src/backend/access/heap/heapam.c",
+      "line": 2795,
+      "call_line": 2798,
+      "text": "heap_insert(relation, tup, GetCurrentCommandId(true), 0, NULL);"
+    },
+    {
+      "func": "heapam_tuple_insert",
+      "file": "src/backend/access/heap/heapam_handler.c",
+      "line": 252,
+      "call_line": 264,
+      "text": "heap_insert(relation, tuple, cid, options, bistate);"
+    },
+    {
+      "func": "heapam_tuple_insert_speculative",
+      "file": "src/backend/access/heap/heapam_handler.c",
+      "line": 271,
+      "call_line": 287,
+      "text": "heap_insert(relation, tuple, cid, options, bistate);"
+    }
+  ],
+  "truncated": true,
+  "sections": [
+    {
+      "name": "callees",
+      "state": "partial",
+      "reason": "cut at 20 of 31; `callees heap_insert` lists them all"
+    },
+    {
+      "name": "through",
+      "state": "ok"
+    },
+    {
+      "name": "callers",
+      "state": "ok"
+    }
+  ]
+}

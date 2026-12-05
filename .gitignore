@@ -1,0 +1,44 @@
+# 許可リスト: まず全部を止め、公開するものだけをパスで戻す（拡張子では戻さない。
+# secrets.json も *.json なので、拡張子で戻すと通ってしまう）。
+# 一番上に新しいファイルやフォルダを足したら、ここにも足す。
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/package.json
+!/bin/
+!/core/
+!/desktop/
+!/docs/
+!/examples/
+!/reader/
+!/schemas/
+!/skill/
+!/src/
+!/test/
+!/tools/
+!/viewer/
+
+# 戻したフォルダの中でも、作られるものは入れない
+node_modules/
+/desktop/bin/
+/desktop/obj/
+/reader/dist/
+/examples/*.html
+*.model.json
+agentfindings.html
+
+# 機密は、どこに置かれても入れない（許可の後ろに置いて、上の許可より強くする）
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets.json
+credentials.*
+*.local.json
+# 隠しフォルダ（エディタや道具の設定・作業の跡）は、どこにあっても入れない
+.*/

@@ -1,0 +1,67 @@
+<mxfile>
+  <diagram id="branch" name="分岐">
+    <mxGraphModel dx="1000" dy="600" grid="1" gridSize="10" guides="1" page="0" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="lane-exec" value="実行器（executor）" style="swimlane;horizontal=1;startSize=28;fillColor=#f5f5f5;strokeColor=#999999;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="230" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="lane-am" value="テーブルアクセスメソッド（tableam）" style="swimlane;horizontal=1;startSize=28;fillColor=#f5f5f5;strokeColor=#999999;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="250" y="0" width="560" height="300" as="geometry" />
+        </mxCell>
+        <object id="exec" label="&lt;b&gt;ExecInsert&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;INSERT の 1 行を入れる&lt;/font&gt;" ref="ExecInsert">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;" vertex="1" parent="1">
+            <mxGeometry x="30" y="60" width="170" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="tti" label="&lt;b&gt;table_tuple_insert&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;rel-&amp;gt;rd_tableam-&amp;gt;tuple_insert(...)&lt;/font&gt;" ref="table_tuple_insert">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;" vertex="1" parent="1">
+            <mxGeometry x="30" y="190" width="170" height="70" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="q" value="rd_tableam は&lt;br&gt;どの表？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="330" y="170" width="130" height="110" as="geometry" />
+        </mxCell>
+        <object id="hti" label="&lt;b&gt;heapam_tuple_insert&lt;/b&gt;" ref="heapam_tuple_insert">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;" vertex="1" parent="1">
+            <mxGeometry x="470" y="60" width="170" height="50" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="hi" label="&lt;b&gt;heap_insert&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;ページにタプルを書く&lt;/font&gt;" ref="heap_insert">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;" vertex="1" parent="1">
+            <mxGeometry x="660" y="130" width="130" height="60" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="other" value="ほかの AM の tuple_insert&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;（この調査では追っていない）&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#ffffff;strokeColor=#999999;fontColor=#666666;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="520" y="222" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="呼ぶ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=2;fontSize=12;" edge="1" parent="1" source="exec" target="tti">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="関数ポインタ&lt;br&gt;で呼ぶ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=12;" edge="1" parent="1" source="tti" target="q">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="heapam_methods&lt;br&gt;（ふつうの表）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#82b366;strokeWidth=2;fontSize=12;" edge="1" parent="1" source="q" target="hti">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="395" y="85" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="ほかの AM" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;strokeColor=#999999;fontSize=12;" edge="1" parent="1" source="q" target="other">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#82b366;strokeWidth=2;" edge="1" parent="1" source="hti" target="hi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <object id="why" label="&lt;b&gt;ここが分かれ目&lt;/b&gt;&lt;br&gt;呼ぶ先は表（rd_tableam）で決まり、コードの字面には出ない。heap に入るのは、表が heapam_methods のとき" claim="c4">
+          <mxCell style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#fff8e1;strokeColor=#d6b656;fontSize=12;align=left;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
+            <mxGeometry x="250" y="330" width="360" height="76" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="e6" style="endArrow=none;dashed=1;html=1;strokeColor=#d6b656;" edge="1" parent="1" source="why" target="q">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

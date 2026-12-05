@@ -1,0 +1,521 @@
+{
+  "agentfindings": "explain/1",
+  "title": "INSERT が heap にタプルを書くまで",
+  "question": "ExecInsert から heap_insert まで、どこを通るか",
+  "scenes": [
+    {
+      "id": "overview",
+      "title": "全体の道: 4 つの関数を通る",
+      "text": "INSERT の実行は `ExecInsert` から始まり、`table_tuple_insert` → `heapam_tuple_insert` → `heap_insert` と進む。\n2 段目だけが関数ポインタを通る段で、ツールは型を確かめずに名前でつないだ（**low**、点線「低」）。ほかの段は直接の呼び出し（high、実線）。",
+      "items": [
+        {
+          "id": "fx",
+          "kind": "frame",
+          "at": [
+            -0.3,
+            -0.6
+          ],
+          "size": [
+            3.2,
+            1.7
+          ],
+          "text": "実行器（executor）"
+        },
+        {
+          "id": "fa",
+          "kind": "frame",
+          "at": [
+            3.5,
+            -0.6
+          ],
+          "size": [
+            3.2,
+            1.7
+          ],
+          "text": "テーブル AM の入口（tableam.h）"
+        },
+        {
+          "id": "fh",
+          "kind": "frame",
+          "at": [
+            7.3,
+            -0.6
+          ],
+          "size": [
+            6.9,
+            1.7
+          ],
+          "text": "heap の実装"
+        },
+        {
+          "id": "exec",
+          "kind": "box",
+          "ref": "ExecInsert",
+          "text": "ExecInsert",
+          "sub": "INSERT の 1 行を実行",
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": "tti",
+          "kind": "box",
+          "ref": "table_tuple_insert",
+          "text": "table_tuple_insert",
+          "sub": "AM の関数を呼ぶだけ",
+          "at": [
+            3.8,
+            0
+          ]
+        },
+        {
+          "id": "hti",
+          "kind": "box",
+          "ref": "heapam_tuple_insert",
+          "text": "heapam_tuple_insert",
+          "sub": "heap の tuple_insert",
+          "at": [
+            7.6,
+            0
+          ]
+        },
+        {
+          "id": "hi",
+          "kind": "box",
+          "ref": "heap_insert",
+          "text": "heap_insert",
+          "sub": "ページにタプルを書く",
+          "at": [
+            11.2,
+            0
+          ]
+        },
+        {
+          "kind": "arrow",
+          "from": "exec",
+          "to": "tti"
+        },
+        {
+          "kind": "arrow",
+          "from": "tti",
+          "to": "hti",
+          "text": "関数ポインタ"
+        },
+        {
+          "kind": "arrow",
+          "from": "hti",
+          "to": "hi"
+        },
+        {
+          "id": "n1",
+          "kind": "note",
+          "to": "tti",
+          "claim": "c4",
+          "at": [
+            3.6,
+            1.7
+          ],
+          "text": "rel->rd_tableam が heap の表（heapam_methods）を指すとき、ここで heapam_tuple_insert に行く。どの表を指すかは確かめていない"
+        }
+      ]
+    },
+    {
+      "id": "exec",
+      "title": "1. ExecInsert が table_tuple_insert を呼ぶ",
+      "text": "ON CONFLICT が無い普通の INSERT では、`nodeModifyTable.c` の 1264 行で `table_tuple_insert` を呼ぶ。\nON CONFLICT のときは 1223 行で `table_tuple_insert_speculative` を呼ぶ（別の道）。",
+      "items": [
+        {
+          "id": "exec",
+          "kind": "box",
+          "ref": "ExecInsert",
+          "text": "ExecInsert",
+          "at": [
+            0,
+            0.4
+          ]
+        },
+        {
+          "id": "c",
+          "kind": "code",
+          "file": "src/backend/executor/nodeModifyTable.c",
+          "lines": "1258-1268",
+          "mark": [
+            1264
+          ],
+          "at": [
+            3,
+            0
+          ],
+          "step": 1,
+          "text": [
+            "",
+            "\t\t\t/* Since there was no insertion conflict, we're done */",
+            "\t\t}",
+            "\t\telse",
+            "\t\t{",
+            "\t\t\t/* insert the tuple normally */",
+            "\t\t\ttable_tuple_insert(resultRelationDesc, slot,",
+            "\t\t\t\t\t\t\t   estate->es_output_cid,",
+            "\t\t\t\t\t\t\t   0, NULL);",
+            "",
+            "\t\t\t/* insert index entries for tuple */"
+          ]
+        },
+        {
+          "id": "tti",
+          "kind": "box",
+          "ref": "table_tuple_insert",
+          "text": "table_tuple_insert",
+          "at": [
+            0,
+            2.6
+          ]
+        },
+        {
+          "kind": "arrow",
+          "from": "exec",
+          "to": "tti"
+        },
+        {
+          "kind": "note",
+          "to": "c",
+          "claim": "c1",
+          "at": [
+            3,
+            3.2
+          ],
+          "text": "ツールの callees と path の 1 段目が、同じ 1264 行を指している"
+        }
+      ]
+    },
+    {
+      "id": "pointer",
+      "title": "2. 関数ポインタを通って heap に入る",
+      "text": "`table_tuple_insert` は中身が 1 行で、`rel->rd_tableam->tuple_insert` を呼ぶだけ。\nheap の側では、表 `heapam_methods` の `.tuple_insert` に `heapam_tuple_insert` が入っている。\n**この 2 つをつなぐ「rd_tableam が heapam_methods を指す」所は、まだ確かめていない（仮説）。**",
+      "items": [
+        {
+          "id": "tti",
+          "kind": "box",
+          "ref": "table_tuple_insert",
+          "text": "table_tuple_insert",
+          "at": [
+            0,
+            0
+          ]
+        },
+        {
+          "id": "c1",
+          "kind": "code",
+          "file": "src/include/access/tableam.h",
+          "lines": "1387-1393",
+          "mark": [
+            1391
+          ],
+          "at": [
+            0,
+            1.0
+          ],
+          "step": 1,
+          "text": [
+            "static inline void",
+            "table_tuple_insert(Relation rel, TupleTableSlot *slot, CommandId cid,",
+            "\t\t\t\t   int options, BulkInsertStateData *bistate)",
+            "{",
+            "\trel->rd_tableam->tuple_insert(rel, slot, cid, options,",
+            "\t\t\t\t\t\t\t\t  bistate);",
+            "}"
+          ]
+        },
+        {
+          "id": "tbl",
+          "kind": "box",
+          "ref": "heapam_methods",
+          "text": "heapam_methods",
+          "sub": "heap の関数の表",
+          "at": [
+            7.0,
+            0
+          ],
+          "step": 2
+        },
+        {
+          "id": "c2",
+          "kind": "code",
+          "file": "src/backend/access/heap/heapam_handler.c",
+          "lines": "2663-2665",
+          "mark": [
+            2663
+          ],
+          "at": [
+            7.0,
+            1.0
+          ],
+          "step": 2,
+          "text": [
+            "\t.tuple_insert = heapam_tuple_insert,",
+            "\t.tuple_insert_speculative = heapam_tuple_insert_speculative,",
+            "\t.tuple_complete_speculative = heapam_tuple_complete_speculative,"
+          ]
+        },
+        {
+          "id": "hti",
+          "kind": "box",
+          "ref": "heapam_tuple_insert",
+          "text": "heapam_tuple_insert",
+          "at": [
+            7.0,
+            2.6
+          ],
+          "step": 2
+        },
+        {
+          "kind": "arrow",
+          "from": "tbl",
+          "to": "hti",
+          "text": "登録",
+          "via": [
+            [
+              6.15,
+              0.3
+            ],
+            [
+              6.15,
+              2.9
+            ]
+          ],
+          "step": 2
+        },
+        {
+          "kind": "arrow",
+          "from": "tti",
+          "to": "hti",
+          "via": [
+            [
+              -0.4,
+              0.28
+            ],
+            [
+              -0.4,
+              3.0
+            ]
+          ],
+          "step": 3
+        },
+        {
+          "kind": "arrow",
+          "from": "tti",
+          "to": "tbl",
+          "text": "rd_tableam が指す表",
+          "step": 3
+        },
+        {
+          "kind": "note",
+          "to": "tbl",
+          "claim": "c4",
+          "at": [
+            3.2,
+            -1.3
+          ],
+          "text": "rd_tableam に入れるのは InitTableAmRoutine と formrdesc の 2 か所。GetTableAmRoutine の中は読んでいない",
+          "step": 3
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "title": "3. 表 heapam_methods の中身",
+      "text": "heap のテーブル AM は、関数ポインタの表 `heapam_methods`（型は `TableAmRoutine`）に関数を並べている。\n`.tuple_insert` の欄に `heapam_tuple_insert` が入っているので、`rd_tableam` がこの表を指すとき、2. の呼び出しはここに入る。",
+      "items": [
+        {
+          "id": "tbl",
+          "kind": "array",
+          "dir": "col",
+          "ref": "heapam_methods",
+          "text": "heapam_methods（TableAmRoutine の一部）",
+          "at": [
+            0,
+            0
+          ],
+          "index": false,
+          "cells": [
+            {
+              "v": "heapam_tuple_insert",
+              "name": ".tuple_insert",
+              "tone": "accent"
+            },
+            {
+              "v": "heapam_tuple_insert_speculative",
+              "name": ".tuple_insert_speculative"
+            },
+            {
+              "v": "heapam_tuple_complete_speculative",
+              "name": ".tuple_complete_speculative"
+            }
+          ]
+        },
+        {
+          "id": "hti",
+          "kind": "box",
+          "ref": "heapam_tuple_insert",
+          "text": "heapam_tuple_insert",
+          "at": [
+            8.4,
+            0.3
+          ]
+        },
+        {
+          "kind": "arrow",
+          "from": "tbl[.tuple_insert]",
+          "to": "hti",
+          "text": "登録"
+        },
+        {
+          "id": "c",
+          "kind": "code",
+          "file": "src/backend/access/heap/heapam_handler.c",
+          "lines": "2663-2665",
+          "mark": [
+            2663
+          ],
+          "at": [
+            0,
+            2.2
+          ],
+          "text": [
+            "\t.tuple_insert = heapam_tuple_insert,",
+            "\t.tuple_insert_speculative = heapam_tuple_insert_speculative,",
+            "\t.tuple_complete_speculative = heapam_tuple_complete_speculative,"
+          ]
+        },
+        {
+          "kind": "note",
+          "to": "tbl[.tuple_insert_speculative]",
+          "claim": "c3",
+          "at": [
+            5.0,
+            0.68
+          ],
+          "text": "2 つの insert の欄に heap の関数が入っている（callers の 2 段目に表からの登録として出る）"
+        }
+      ]
+    },
+    {
+      "id": "heap",
+      "title": "4. heapam_tuple_insert が heap_insert を呼ぶ",
+      "text": "`heapam_tuple_insert` はスロットからタプルを取り出し、テーブルの OID を入れてから `heap_insert` を呼ぶ（264 行）。\nheap 以外のテーブル AM が登録されていたら、2. の関数ポインタで別の関数に行くので、ここには来ない（まだ分からないこと q1）。",
+      "callouts": [
+        {
+          "id": "fetch",
+          "file": "src/backend/access/heap/heapam_handler.c",
+          "lines": "257",
+          "quote": "HeapTuple\ttuple = ExecFetchSlotHeapTuple(slot, true, &shouldFree);",
+          "text": "スロットを **heap のタプルの形** にする。heap 以外の形のスロットなら、ここで作り直して `shouldFree` が真になる"
+        },
+        {
+          "id": "call",
+          "file": "src/backend/access/heap/heapam_handler.c",
+          "lines": "263-264",
+          "quote": ["/* Perform the insertion, and copy the resulting ItemPointer */", "heap_insert(relation, tuple, cid, options, bistate);"],
+          "claim": "c2",
+          "text": "ここで `heap_insert` を呼ぶ。書いた場所（`t_self`）を、次の行でスロットに写して返す",
+          "step": 2
+        },
+        {
+          "id": "page",
+          "file": "src/backend/access/heap/heapam.c",
+          "lines": "2179-2182",
+          "quote": "buffer = RelationGetBufferForTuple(relation, heaptup->t_len,",
+          "text": "`heap_insert` の中で、タプルの入る空きのあるページを探す。ここから先がページへの書き込み",
+          "step": 3
+        }
+      ],
+      "items": [
+        {
+          "id": "c",
+          "kind": "code",
+          "file": "src/backend/access/heap/heapam_handler.c",
+          "lines": "252-266",
+          "mark": [
+            257,
+            264
+          ],
+          "at": [
+            0,
+            0
+          ],
+          "step": 1,
+          "text": [
+            "static void",
+            "heapam_tuple_insert(Relation relation, TupleTableSlot *slot, CommandId cid,",
+            "\t\t\t\t\tint options, BulkInsertState bistate)",
+            "{",
+            "\tbool\t\tshouldFree = true;",
+            "\tHeapTuple\ttuple = ExecFetchSlotHeapTuple(slot, true, &shouldFree);",
+            "",
+            "\t/* Update the tuple with table oid */",
+            "\tslot->tts_tableOid = RelationGetRelid(relation);",
+            "\ttuple->t_tableOid = slot->tts_tableOid;",
+            "",
+            "\t/* Perform the insertion, and copy the resulting ItemPointer */",
+            "\theap_insert(relation, tuple, cid, options, bistate);",
+            "\tItemPointerCopy(&tuple->t_self, &slot->tts_tid);",
+            ""
+          ]
+        },
+        {
+          "id": "hi",
+          "kind": "box",
+          "ref": "heap_insert",
+          "text": "heap_insert",
+          "sub": "heapam.c",
+          "at": [
+            6.6,
+            1.6
+          ]
+        },
+        {
+          "id": "hti",
+          "kind": "box",
+          "ref": "heapam_tuple_insert",
+          "text": "heapam_tuple_insert",
+          "at": [
+            6.6,
+            0
+          ]
+        },
+        {
+          "kind": "arrow",
+          "from": "hti",
+          "to": "hi"
+        },
+        {
+          "kind": "note",
+          "to": "hi",
+          "claim": "c2",
+          "at": [
+            6.6,
+            2.6
+          ],
+          "text": "callers heap_insert の 1 段目と、path の 3 段目（high）が一致する"
+        },
+        {
+          "kind": "note",
+          "to": "c",
+          "at": [
+            1.0,
+            3.3
+          ],
+          "text": "ExecFetchSlotHeapTuple で、スロットを heap のタプルの形にしてから渡している"
+        }
+      ]
+    },
+    {
+      "id": "branch",
+      "title": "5. 分かれ目: どの表かで呼ぶ先が変わる",
+      "point": "heap に入るかどうかは、コードではなく表（`rd_tableam`）で決まる",
+      "text": "draw.io で描いた図。関数の箱は図の関数に結んである（角の ●）。分岐のひし形と「ほかの AM」は説明のために描いたもの。",
+      "drawio": "branch.drawio.svg"
+    }
+  ]
+}

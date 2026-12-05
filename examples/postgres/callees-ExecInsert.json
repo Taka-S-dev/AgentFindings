@@ -1,0 +1,779 @@
+{
+  "caller": "ExecInsert",
+  "file": "src/backend/executor/nodeModifyTable.c",
+  "line": 862,
+  "depth": 1,
+  "callees": [
+    {
+      "name": "ExecPrepareTupleRouting",
+      "call_line": 889,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 4291
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "slot = ExecPrepareTupleRouting(mtstate, estate, proute,",
+      "when": [
+        "if proute"
+      ]
+    },
+    {
+      "name": "ExecMaterializeSlot",
+      "call_line": 895,
+      "kind": "func",
+      "def": {
+        "file": "src/include/executor/tuptable.h",
+        "line": 494
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ExecMaterializeSlot(slot);"
+    },
+    {
+      "name": "ExecOpenIndices",
+      "call_line": 905,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execIndexing.c",
+        "line": 161
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecOpenIndices(resultRelInfo, onconflict != ONCONFLICT_NONE);",
+      "when": [
+        "if resultRelationDesc->rd_rel->relhasindex && re..."
+      ]
+    },
+    {
+      "name": "ExecPendingInserts",
+      "call_line": 921,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 1456
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecPendingInserts(estate);",
+      "when": [
+        "if resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if estate->es_insert_pending_result_relations !=..."
+      ]
+    },
+    {
+      "name": "ExecBRInsertTriggers",
+      "call_line": 923,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/commands/trigger.c",
+        "line": 2467
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "if (!ExecBRInsertTriggers(estate, resultRelInfo, slot))",
+      "when": [
+        "if resultRelInfo->ri_TrigDesc && resultRelInfo->..."
+      ]
+    },
+    {
+      "name": "ExecIRInsertTriggers",
+      "call_line": 931,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/commands/trigger.c",
+        "line": 2571
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "if (!ExecIRInsertTriggers(estate, resultRelInfo, slot))",
+      "when": [
+        "if resultRelInfo->ri_TrigDesc && resultRelInfo->..."
+      ]
+    },
+    {
+      "name": "ExecComputeStoredGenerated",
+      "call_line": 947,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 556
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecComputeStoredGenerated(resultRelInfo, estate, slot,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelationDesc->rd_att->constr && resultR..."
+      ]
+    },
+    {
+      "name": "ExecBatchInsert",
+      "call_line": 964,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 1396
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecBatchInsert(mtstate, resultRelInfo,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1",
+        "if resultRelInfo->ri_NumSlots == resultRelInfo->..."
+      ]
+    },
+    {
+      "name": "MemoryContextSwitchTo",
+      "call_line": 972,
+      "kind": "func",
+      "def": {
+        "file": "src/include/utils/palloc.h",
+        "line": 124
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "oldContext = MemoryContextSwitchTo(estate->es_query_cxt);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1"
+      ]
+    },
+    {
+      "name": "CreateTupleDescCopy",
+      "call_line": 990,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/common/tupdesc.c",
+        "line": 242
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "TupleDesc\ttdesc = CreateTupleDescCopy(slot->tts_tupleDescriptor);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1",
+        "if resultRelInfo->ri_NumSlots >= resultRelInfo->..."
+      ]
+    },
+    {
+      "name": "MakeSingleTupleTableSlot",
+      "call_line": 995,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execTuples.c",
+        "line": 1497
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "MakeSingleTupleTableSlot(tdesc, slot->tts_ops);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1",
+        "if resultRelInfo->ri_NumSlots >= resultRelInfo->..."
+      ]
+    },
+    {
+      "name": "ExecCopySlot",
+      "call_line": 1004,
+      "kind": "func",
+      "def": {
+        "file": "src/include/executor/tuptable.h",
+        "line": 543
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ExecCopySlot(resultRelInfo->ri_Slots[resultRelInfo->ri_NumSlots],",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1"
+      ]
+    },
+    {
+      "name": "list_member_ptr",
+      "call_line": 1021,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/nodes/list.c",
+        "line": 682
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "Assert(!list_member_ptr(estate->es_insert_pending_result_relations,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1",
+        "if resultRelInfo->ri_NumSlots == 0 && !flushed"
+      ]
+    },
+    {
+      "name": "lappend",
+      "call_line": 1024,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/nodes/list.c",
+        "line": 339
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "lappend(estate->es_insert_pending_result_relations,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1",
+        "if resultRelInfo->ri_NumSlots == 0 && !flushed"
+      ]
+    },
+    {
+      "name": "ExecWithCheckOptions",
+      "call_line": 1100,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execMain.c",
+        "line": 2247
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecWithCheckOptions(wco_kind, resultRelInfo, slot, estate);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_WithCheckOptions != NIL"
+      ]
+    },
+    {
+      "name": "ExecConstraints",
+      "call_line": 1106,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execMain.c",
+        "line": 1999
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecConstraints(resultRelInfo, slot, estate);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if resultRelationDesc->rd_att->constr"
+      ]
+    },
+    {
+      "name": "ExecPartitionCheck",
+      "call_line": 1117,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execMain.c",
+        "line": 1875
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecPartitionCheck(resultRelInfo, slot, estate, true);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if resultRelationDesc->rd_rel->relispartition &&..."
+      ]
+    },
+    {
+      "name": "ItemPointerSetInvalid",
+      "call_line": 1128,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/itemptr.h",
+        "line": 184
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ItemPointerSetInvalid(&invalidItemPtr);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "ExecCheckIndexConstraints",
+      "call_line": 1147,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execIndexing.c",
+        "line": 542
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "if (!ExecCheckIndexConstraints(resultRelInfo, slot, estate,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "ExecOnConflictUpdate",
+      "call_line": 1162,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 2866
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "if (ExecOnConflictUpdate(context, resultRelInfo,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf...",
+        "if !ExecCheckIndexConstraints(resultRelInfo, slo...",
+        "if onconflict == ONCONFLICT_UPDATE"
+      ]
+    },
+    {
+      "name": "ExecOnConflictSelect",
+      "call_line": 1182,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 2999
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "if (ExecOnConflictSelect(context, resultRelInfo,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf...",
+        "if !ExecCheckIndexConstraints(resultRelInfo, slo...",
+        "else of onconflict == ONCONFLICT_UPDATE",
+        "if onconflict == ONCONFLICT_SELECT"
+      ]
+    },
+    {
+      "name": "ExecCheckTIDVisible",
+      "call_line": 1206,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 409
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecCheckTIDVisible(estate, resultRelInfo, &conflictTid,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf...",
+        "if !ExecCheckIndexConstraints(resultRelInfo, slo...",
+        "else of onconflict == ONCONFLICT_UPDATE",
+        "else of onconflict == ONCONFLICT_SELECT"
+      ]
+    },
+    {
+      "name": "ExecGetReturningSlot",
+      "call_line": 1207,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execUtils.c",
+        "line": 1253
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "ExecGetReturningSlot(estate, resultRelInfo));",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf...",
+        "if !ExecCheckIndexConstraints(resultRelInfo, slo...",
+        "else of onconflict == ONCONFLICT_UPDATE",
+        "else of onconflict == ONCONFLICT_SELECT"
+      ]
+    },
+    {
+      "name": "SpeculativeInsertionLockAcquire",
+      "call_line": 1220,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/storage/lmgr/lmgr.c",
+        "line": 786
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "specToken = SpeculativeInsertionLockAcquire(GetCurrentTransactionId());",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "GetCurrentTransactionId",
+      "call_line": 1220,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/transam/xact.c",
+        "line": 456
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "specToken = SpeculativeInsertionLockAcquire(GetCurrentTransactionId());",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "table_tuple_insert_speculative",
+      "call_line": 1223,
+      "kind": "func",
+      "def": {
+        "file": "src/include/access/tableam.h",
+        "line": 1407
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "table_tuple_insert_speculative(resultRelationDesc, slot,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "ExecInsertIndexTuples",
+      "call_line": 1230,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execIndexing.c",
+        "line": 310
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "recheckIndexes = ExecInsertIndexTuples(resultRelInfo,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "table_tuple_complete_speculative",
+      "call_line": 1236,
+      "kind": "func",
+      "def": {
+        "file": "src/include/access/tableam.h",
+        "line": 1421
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "table_tuple_complete_speculative(resultRelationDesc, slot,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "SpeculativeInsertionLockRelease",
+      "call_line": 1246,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/storage/lmgr/lmgr.c",
+        "line": 812
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "SpeculativeInsertionLockRelease(GetCurrentTransactionId());",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "list_free",
+      "call_line": 1255,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/nodes/list.c",
+        "line": 1546
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "list_free(recheckIndexes);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf...",
+        "if specConflict"
+      ]
+    },
+    {
+      "name": "table_tuple_insert",
+      "call_line": 1264,
+      "kind": "func",
+      "def": {
+        "file": "src/include/access/tableam.h",
+        "line": 1388
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "table_tuple_insert(resultRelationDesc, slot,",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "else of onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ]
+    },
+    {
+      "name": "ExecARUpdateTriggers",
+      "call_line": 1289,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/commands/trigger.c",
+        "line": 3146
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ExecARUpdateTriggers(estate, resultRelInfo,",
+      "when": [
+        "if mtstate->operation == CMD_UPDATE && mtstate->..."
+      ]
+    },
+    {
+      "name": "ExecARInsertTriggers",
+      "call_line": 1306,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/commands/trigger.c",
+        "line": 2545
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ExecARInsertTriggers(estate, resultRelInfo, slot, recheckIndexes,"
+    },
+    {
+      "name": "ExecGetRootToChildMap",
+      "call_line": 1348,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/execUtils.c",
+        "line": 1331
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "tupconv_map = ExecGetRootToChildMap(resultRelInfo, estate);",
+      "when": [
+        "if resultRelInfo->ri_projectReturning",
+        "if context->cpDeletedSlot"
+      ]
+    },
+    {
+      "name": "execute_attr_map_slot",
+      "call_line": 1351,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/access/common/tupconvert.c",
+        "line": 193
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "oldSlot = execute_attr_map_slot(tupconv_map->attrMap,",
+      "when": [
+        "if resultRelInfo->ri_projectReturning",
+        "if context->cpDeletedSlot",
+        "if tupconv_map != NULL"
+      ]
+    },
+    {
+      "name": "ItemPointerCopy",
+      "call_line": 1357,
+      "kind": "func",
+      "def": {
+        "file": "src/include/storage/itemptr.h",
+        "line": 172
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ItemPointerCopy(&context->cpDeletedSlot->tts_tid, &oldSlot->tts_tid);",
+      "when": [
+        "if resultRelInfo->ri_projectReturning",
+        "if context->cpDeletedSlot",
+        "if tupconv_map != NULL"
+      ]
+    },
+    {
+      "name": "ExecProcessReturning",
+      "call_line": 1361,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/executor/nodeModifyTable.c",
+        "line": 306
+      },
+      "defs": 1,
+      "confidence": "high",
+      "near": true,
+      "follow": true,
+      "text": "result = ExecProcessReturning(context, resultRelInfo, false,",
+      "when": [
+        "if resultRelInfo->ri_projectReturning"
+      ]
+    },
+    {
+      "name": "ExecClearTuple",
+      "call_line": 1372,
+      "kind": "func",
+      "def": {
+        "file": "src/include/executor/tuptable.h",
+        "line": 476
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "ExecClearTuple(oldSlot);",
+      "when": [
+        "if resultRelInfo->ri_projectReturning",
+        "if context->cpDeletedSlot"
+      ]
+    },
+    {
+      "name": "palloc",
+      "call_line": 976,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/utils/mmgr/mcxt.c",
+        "line": 1387
+      },
+      "defs": 2,
+      "confidence": "high",
+      "follow": true,
+      "text": "resultRelInfo->ri_Slots = palloc_array(TupleTableSlot *, resultRelInfo->ri_BatchSize);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "if resultRelInfo->ri_FdwRoutine",
+        "if resultRelInfo->ri_BatchSize > 1",
+        "if resultRelInfo->ri_Slots == NULL"
+      ],
+      "via_macro": "palloc_array"
+    },
+    {
+      "name": "ProcessInterrupts",
+      "call_line": 1145,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/tcop/postgres.c",
+        "line": 3339
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "CHECK_FOR_INTERRUPTS();",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ],
+      "via_macro": "CHECK_FOR_INTERRUPTS"
+    },
+    {
+      "name": "InjectionPointRun",
+      "call_line": 1219,
+      "kind": "func",
+      "def": {
+        "file": "src/backend/utils/misc/injection_point.c",
+        "line": 541
+      },
+      "defs": 1,
+      "confidence": "high",
+      "follow": true,
+      "text": "INJECTION_POINT(\"exec-insert-before-insert-speculative\", NULL);",
+      "when": [
+        "else of resultRelInfo->ri_TrigDesc && resultRelInfo->...",
+        "else of resultRelInfo->ri_FdwRoutine",
+        "if onconflict != ONCONFLICT_NONE && resultRelInf..."
+      ],
+      "via_macro": "INJECTION_POINT"
+    }
+  ],
+  "indirect": [
+    {
+      "name": "ExecForeignInsert",
+      "call_line": 1042,
+      "receiver": "resultRelInfo->ri_FdwRoutine",
+      "text": "slot = resultRelInfo->ri_FdwRoutine->ExecForeignInsert(estate,",
+      "resolved": true,
+      "untyped": 1
+    }
+  ],
+  "excluded": {
+    "macros": [
+      "RelationGetRelid",
+      "palloc_array",
+      "Assert",
+      "CHECK_FOR_INTERRUPTS",
+      "InstrCountTuples2",
+      "INJECTION_POINT"
+    ]
+  }
+}

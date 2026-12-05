@@ -1,0 +1,19 @@
+---
+title: "callers of commit"
+---
+flowchart LR
+  n_commit["commit"]
+  n_store["store<br/>lib/store.c"]
+  n_helper["helper<br/>lib/ops.c"]
+  n_file_read["file_read<br/>lib/ops.c"]
+  n_run["run<br/>src/main.c"]
+  n_fast_path["fast_path<br/>lib/store2.c"]
+  n_main["main<br/>src/main.c"]
+  n_store --> n_commit
+  n_helper --> n_store
+  n_file_read --> n_helper
+  n_run --> n_helper
+  n_fast_path --> n_commit
+  n_main -->|"#35;if USE_FAST"| n_fast_path
+  style n_commit stroke-width:3px
+%% warning: the gtags and ctags indexes are older than some sources, so code added since may be missing; update it with `<cli> index --update`

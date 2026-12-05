@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentFindings の解説",
+  "type": "object",
+  "required": [
+    "agentfindings",
+    "scenes"
+  ],
+  "properties": {
+    "agentfindings": {
+      "const": "explain/1"
+    },
+    "title": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "scenes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string",
+            "description": "この場面で言いたいこと（結論）を 1 行で"
+          },
+          "text": {
+            "type": "string",
+            "description": "場面の説明。`コード` と **太字** と改行が使える"
+          },
+          "callouts": {
+            "type": "array",
+            "description": "コードの吹き出し。場面を出すと、コードの欄のその行の下に出る",
+            "items": {
+              "type": "object",
+              "required": ["file", "lines"],
+              "properties": {
+                "id": { "type": "string" },
+                "file": { "type": "string" },
+                "lines": { "oneOf": [{ "type": "string", "pattern": "^\\d+(\\s*-\\s*\\d+)?$" }, { "type": "integer", "minimum": 1 }] },
+                "text": { "type": "string" },
+                "claim": { "type": "string" },
+                "step": { "type": "integer", "minimum": 1 },
+                "quote": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+              }
+            }
+          },
+          "drawio": {
+            "type": "string",
+            "description": "draw.io で書き出した .drawio.svg（解説と同じフォルダの中）。あれば items は使わない"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/item"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "xy": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "box",
+            "arrow",
+            "note",
+            "code",
+            "frame",
+            "text",
+            "array"
+          ]
+        },
+        "text": {
+          "description": "code では写した文（文字列か行の配列）",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "at": {
+          "$ref": "#/$defs/xy",
+          "description": "左上の位置。1 は 100px"
+        },
+        "size": {
+          "$ref": "#/$defs/xy"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tone": {
+          "enum": [
+            "accent",
+            "warn",
+            "muted"
+          ]
+        },
+        "sub": {
+          "type": "string"
+        },
+        "ref": {
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "関数 / 関数@ファイル / ファイル:行"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "func": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                }
+              }
+            }
+          ]
+        },
+        "from": {
+          "type": "string",
+          "description": "箱などの id。配列の 1 つの箱は id[添字]"
+        },
+        "to": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/xy"
+            }
+          ]
+        },
+        "via": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/xy"
+          }
+        },
+        "claim": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "lines": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d+(\\s*-\\s*\\d+)?$"
+            },
+            {
+              "$ref": "#/$defs/xy"
+            }
+          ]
+        },
+        "mark": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "v": {},
+                  "value": {},
+                  "name": {
+                    "type": "string"
+                  },
+                  "tip": {
+                    "type": "string"
+                  },
+                  "tone": {
+                    "enum": [
+                      "accent",
+                      "warn",
+                      "muted"
+                    ]
+                  },
+                  "w": {
+                    "type": "number"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "widths": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "index": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "dir": {
+          "enum": [
+            "row",
+            "col"
+          ]
+        },
+        "cell": {
+          "$ref": "#/$defs/xy"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "tone": {
+                "enum": [
+                  "accent",
+                  "warn",
+                  "muted"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

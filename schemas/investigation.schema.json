@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentfindings/investigation/1",
+  "title": "AgentFindings の調査の記録",
+  "type": "object",
+  "required": ["agentfindings"],
+  "properties": {
+    "agentfindings": { "const": "investigation/1" },
+    "title": { "type": "string" },
+    "question": { "type": "string" },
+    "root": { "type": "string", "description": "ソースの木の場所（エディタで開くのに使う）" },
+    "updated": { "type": "string" },
+    "status": { "enum": ["open", "concluded"] },
+    "conclusion": {
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string" },
+            "status": { "enum": ["verified", "likely", "hypothesis", "open"] },
+            "confidence": { "enum": ["high", "medium", "low", null] },
+            "claims": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      ]
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "required": ["file"],
+            "properties": { "file": { "type": "string" }, "command": { "type": "string" }, "at": { "type": "string" }, "note": { "type": "string" } }
+          }
+        ]
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "text": { "type": "string" },
+          "status": { "enum": ["verified", "read", "hypothesis", "refuted", "open"] },
+          "evidence": { "type": "array", "items": { "$ref": "#/$defs/location" } },
+          "against": { "type": "array", "items": { "$ref": "#/$defs/location" } },
+          "how": { "type": "string", "description": "何をして確かめたか。verified には要る" },
+          "routes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "reads": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string", "description": "file:start-end" },
+          {
+            "type": "object",
+            "required": ["file"],
+            "properties": { "file": { "type": "string" }, "start": { "type": "integer" }, "end": { "type": "integer" }, "func": { "type": "string" }, "purpose": { "type": "string" } }
+          }
+        ]
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+              "id": { "type": "string" },
+              "text": { "type": "string" },
+              "status": { "enum": ["open", "answered"] },
+              "answer": { "type": "string" },
+              "claims": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        ]
+      }
+    },
+    "cuts": {
+      "type": "array",
+      "items": { "oneOf": [{ "type": "string" }, { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" }, "why": { "type": "string" } } }] }
+    },
+    "next": { "type": "array", "items": { "type": "string" } },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "target": { "type": "object", "properties": { "func": { "type": "string" }, "file": { "type": "string" }, "line": { "type": "integer" } } },
+          "text": { "type": "string" }
+        }
+      }
+    },
+    "log": {
+      "type": "array",
+      "items": { "oneOf": [{ "type": "string" }, { "type": "object", "properties": { "at": { "type": "string" }, "text": { "type": "string" } } }] }
+    }
+  },
+  "$defs": {
+    "location": {
+      "oneOf": [
+        { "type": "string", "description": "file:line、file:line-end、または関数名" },
+        {
+          "type": "object",
+          "properties": { "file": { "type": "string" }, "line": { "type": "integer" }, "end": { "type": "integer" }, "func": { "type": "string" }, "note": { "type": "string" } }
+        }
+      ]
+    }
+  }
+}

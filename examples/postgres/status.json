@@ -1,0 +1,25 @@
+{
+  "root": "/work/postgres",
+  "gtags": {
+    "installed": true,
+    "indexed": true,
+    "stale": false,
+    "freshness": "fresh",
+    "built_ago": "250d ago"
+  },
+  "ctags": {
+    "bin": "/usr/bin/ctags",
+    "universal": true,
+    "indexed": false,
+    "stale": false
+  },
+  "rg": true,
+  "refmap": {
+    "built": true,
+    "stale": false,
+    "estimate_seconds": 2
+  },
+  "hints": [
+    "No ctags index (tags). Run `<cli> index` to build it; symbol name search needs it."
+  ]
+}

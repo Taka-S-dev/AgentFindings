@@ -1,0 +1,29 @@
+{
+  "root": "/work/demo",
+  "gtags": {
+    "installed": true,
+    "indexed": true,
+    "stale": true,
+    "freshness": "stale",
+    "built_ago": "just now"
+  },
+  "ctags": {
+    "bin": "/usr/bin/ctags",
+    "universal": true,
+    "indexed": true,
+    "stale": true,
+    "freshness": "stale",
+    "built_ago": "just now"
+  },
+  "rg": true,
+  "refmap": {
+    "built": false,
+    "stale": false,
+    "estimate_seconds": 1
+  },
+  "hints": [
+    "The gtags index is older than some sources, so line numbers may be off. Run `<cli> index --update`.",
+    "The ctags index (tags) is older than some sources, so symbols added since are missing. Run `<cli> index --update`.",
+    "The structure map is not built (about 1s). Run `<cli> structure --build` when you need it."
+  ]
+}

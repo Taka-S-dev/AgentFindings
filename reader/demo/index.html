@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'">
+<title>code-reader demo</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body class="dark">
+<header>
+  <strong>code-reader</strong>
+  <span class="hint">Hover a name · Ctrl+click · F12 · Alt+F12 · Shift+F12 · Ctrl+F · Ctrl+G · Ctrl+P · Ctrl+T · Ctrl+Shift+O · Shift+Alt+H · Alt+← →</span>
+  <button id="lang">日本語 / English</button>
+  <button id="theme">Theme</button>
+</header>
+<main>
+  <nav><div class="switch"><button id="show-files" class="on">Files</button><button id="show-search">Search</button><button id="show-calls">Calls</button></div><div id="files" class="pane"></div><div id="search" class="pane" hidden></div><div id="calls" class="pane" hidden></div></nav>
+  <div id="reader"></div>
+  <aside><h2>Events</h2><ul id="events"></ul><p id="log"></p></aside>
+</main>
+<script src="../dist/code-reader.global.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

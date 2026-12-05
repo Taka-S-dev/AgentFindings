@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentfindings/review/1",
+  "title": "AgentFindings の人の判断",
+  "type": "object",
+  "required": ["agentfindings"],
+  "properties": {
+    "agentfindings": { "const": "review/1" },
+    "title": { "type": "string" },
+    "general": { "type": "string" },
+    "updated": { "type": "string" },
+    "claims": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "verdict": { "enum": ["agree", "doubt", "wrong", ""] },
+          "comment": { "type": "string" },
+          "at": { "type": "string" }
+        }
+      }
+    },
+    "questions": {
+      "type": "object",
+      "description": "まだ分からないこと（questions）への人の答え。鍵は質問の id",
+      "additionalProperties": {
+        "type": "object",
+        "properties": { "answer": { "type": "string" }, "at": { "type": "string" } }
+      }
+    },
+    "nodes": {
+      "type": "object",
+      "description": "鍵は 名前@ファイル",
+      "additionalProperties": {
+        "type": "object",
+        "properties": { "comment": { "type": "string" }, "at": { "type": "string" } }
+      }
+    },
+    "scenes": {
+      "type": "object",
+      "description": "解説の場面に人が付けたこと。鍵は 解説のファイル#場面の id",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "hidden": { "type": "boolean", "description": "画面で隠した" },
+          "title": { "type": "string", "description": "人が付け直した題" },
+          "verdict": { "enum": ["wrong"], "description": "意図と違う" },
+          "comment": { "type": "string", "description": "どこが違うか、どう直してほしいか" },
+          "at": { "type": "string" }
+        }
+      }
+    }
+  }
+}

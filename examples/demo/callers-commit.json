@@ -1,0 +1,73 @@
+{
+  "word": "commit",
+  "depth": 3,
+  "callers": [
+    {
+      "func": "store",
+      "file": "lib/store.c",
+      "line": 1,
+      "call_line": 1,
+      "reaches": "lib/store.c",
+      "text": "int store(int x) { return commit(x); }",
+      "callers": [
+        {
+          "func": "helper",
+          "file": "lib/ops.c",
+          "line": 8,
+          "call_line": 8,
+          "text": "int helper(int x) { if (x < 0) log_msg(\"bad value %d\", x); return store(x); }",
+          "callers": [
+            {
+              "func": "file_read",
+              "file": "lib/ops.c",
+              "line": 2,
+              "call_line": 2,
+              "text": "static int file_read(int x) { return helper(x) + 1; }",
+              "stop": "depth"
+            },
+            {
+              "func": "run",
+              "file": "src/main.c",
+              "line": 2,
+              "call_line": 2,
+              "text": "static int run(struct ops *o, int x) { if (x > 0) return o->read(x); return helper(x); }",
+              "stop": "depth"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "func": "fast_path",
+      "file": "lib/store2.c",
+      "line": 2,
+      "call_line": 2,
+      "reaches": "lib/store2.c",
+      "text": "int fast_path(int x) { return commit(x); }",
+      "callers": [
+        {
+          "func": "main",
+          "file": "src/main.c",
+          "line": 3,
+          "call_line": 5,
+          "cond": {
+            "if": [
+              "USE_FAST"
+            ],
+            "unset": [
+              "USE_FAST"
+            ],
+            "likely": "off"
+          },
+          "text": "return fast_path(argc);",
+          "stop": "no_callers"
+        }
+      ]
+    }
+  ],
+  "engine": "gtags",
+  "hint": "'commit' has 2 definitions; each row says which one it reaches (a trailing ? is a guess by directory: the linker decides). Ask for one with commit@FILE",
+  "warnings": [
+    "warning: the gtags and ctags indexes are older than some sources, so code added since may be missing; update it with `<cli> index --update`"
+  ]
+}

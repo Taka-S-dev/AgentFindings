@@ -1,0 +1,18 @@
+{
+  "word": "rd_tableam",
+  "refs": [
+    {
+      "file": "src/backend/utils/cache/relcache.c",
+      "line": 1812,
+      "text": "relation->rd_tableam = GetTableAmRoutine(relation->rd_amhandler);",
+      "func": "InitTableAmRoutine"
+    },
+    {
+      "file": "src/backend/utils/cache/relcache.c",
+      "line": 2023,
+      "text": "relation->rd_tableam = GetHeapamTableAmRoutine();",
+      "func": "formrdesc"
+    }
+  ],
+  "engine": "gtags"
+}
