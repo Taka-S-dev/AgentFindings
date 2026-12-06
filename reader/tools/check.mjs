@@ -634,6 +634,23 @@ export async function run(outDir) {
     check('pressing a row opens it and shows the call site; pressing again keeps it open', press.before === 'false' && press.after1 === 'true' && press.after2 === 'true' && press.at1 === 'src/main.c:24', JSON.stringify(press));
     check('Up/Down show the call site without opening or adding history', press.backSame && press.moved !== press.at1 && press.expandedRows === 1, JSON.stringify(press));
 
+    // A double-click is two steps, not a jump to the definition; the row's Definition button jumps
+    const defc = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      const row = () => [...document.querySelectorAll('#calls .cr-c-row')].find((x) => x.querySelector('.cr-c-name').textContent === 'run');
+      row().click();
+      await wait(300);
+      const at = r.uri + ':' + r.getCursor().line;
+      row().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await wait(300);
+      const afterDbl = r.uri + ':' + r.getCursor().line;
+      const btn = row().querySelector('.cr-c-def');
+      if (btn) btn.click();
+      await wait(400);
+      return { at, afterDbl, hasBtn: !!btn, def: r.uri + ':' + r.getCursor().line + ':' + r.getSelectedText() }; })()`);
+    check('a double-click does not jump to the definition; the Definition button does', defc.afterDbl === defc.at && defc.hasBtn && /:run$/.test(defc.def), JSON.stringify(defc));
+
     // Symbols in all files (Ctrl+Shift+T): words in order, with a preview
     const tagsBefore = await evaluate('(window.reader.tagStack || []).length');
     await evaluate('window.reader.focus()');

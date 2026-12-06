@@ -340,16 +340,38 @@ export class CodeView {
     }
     const ct = new CallTree(host, {
       theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
-      messages: { ...MESSAGES_JA, callTreeEmpty: '図で関数を選ぶと、ここにその呼ぶ側・呼ばれる側が出る。コードでは関数の名前にカーソルを置いて Shift+Alt+H' },
+      messages: { ...MESSAGES_JA, callTreeEmpty: '上に関数名を入れるか、図で関数を選ぶと、ここにその呼ぶ側・呼ばれる側が出る。コードでは関数の名前にカーソルを置いて Shift+Alt+H' },
       provider: (q) => this.callsOf(q),
+      // 関数名を打って調べる。候補は手元の索引の関数から
+      query: true,
+      suggest: async (text, signal) => {
+        const r = await fetch(this.inv(`/symbols?q=${encodeURIComponent(text)}&limit=50&kinds=func`), { signal, cache: 'no-store' });
+        const v = await r.json();
+        return (v.symbols || []).map((s) => ({ name: s.name, uri: s.file, line: s.line, detail: `${s.file.split('/').pop()}:${s.line}${s.static ? ' static' : ''}` }));
+      },
       // 各段に、エージェントの答えにある矢印かどうか
+      // 答えに出てくる関数につながるのに、その矢印が答えに無い段だけに「出力外」を付ける（見落としの候補）。
+      // 答えに出てこない関数どうしの段は、索引だけでたどった所なので印を付けない（上の注意書きで分かる）
       marks: (item, parent, dir) => {
         if (!parent || item.outside || item.kind === 'external' || item.kind === 'pointer') return [];
         const e = this.answerEdge(dir === 'incoming' ? item : parent, dir === 'incoming' ? parent : item);
+        if (!e && !this.inAnswer(item) && !this.inAnswer(parent)) return [];
         if (!e) return [{ text: '出力外', className: 'av-idx', title: '手元の索引と文字から見つけた。ツールの出力には無い（確かさは付けない）' }];
         const c = e.rated ? e.confidence : 'unrated';
         return [{ text: e.rated ? c : '未評価', className: `b-${c}`, title: `ツールの出力にある矢印（確かさ ${e.rated ? c : '記載なし'}）` }];
       },
+    });
+    // 打った名前（か選んだ候補）の関数で出す。場所が分からなければ索引で探す
+    ct.on('query', async (q) => {
+      let fn = q.uri ? { name: q.name, file: q.uri, line: q.line } : null;
+      if (!fn) {
+        const defs = await this.indexDefs(q.name, '');
+        const d = defs.find((x) => x.kind === 'function') || defs[0];
+        const node = this.app.model.nodes.find((n) => n.name === q.name && !n.ambiguous);
+        // 場所が分からなくても名前で聞く（索引が無ければサーバーが文字で探す。無ければ理由が欄に出る）
+        fn = d ? { name: q.name, file: d.file, line: d.line } : { name: q.name, file: (node && node.file) || '', line: (node && node.line) || 0 };
+      }
+      this.showCalls(fn, q.direction);
     });
     ct.on('open', (ev) => {
       const app = this.app;
@@ -387,10 +409,18 @@ export class CodeView {
     // 答えに無い呼ぶ側の数（見落としの候補）
     if (v.root && direction === 'incoming') {
       const rootItem = { name: v.root.name, uri: v.root.file };
-      const missing = items.filter((x) => !x.outside && x.kind === 'call' && !this.answerEdge(x, rootItem)).length;
+      const missing = this.inAnswer(rootItem) ? items.filter((x) => !x.outside && x.kind === 'call' && !this.answerEdge(x, rootItem)).length : 0;
       if (missing) notes.unshift(`ツールの出力に無い呼ぶ側が ${missing} 個（「出力外」の印）`);
     }
+    if (v.root && !this.inAnswer({ name: v.root.name, uri: v.root.file })) {
+      notes.unshift('この関数は調査の答え（図）に出てこない。下は手元の索引だけでたどったもの（確かさは付けない）');
+    }
     return { items, notes, root: v.root ? { name: v.root.name, uri: v.root.file, line: v.root.line } : null };
+  }
+
+  // その関数が答え（図）に出てくるか
+  inAnswer(it) {
+    return !!it && this.app.model.nodes.some((n) => n.name === it.name && (!n.file || !it.uri || n.file === it.uri || n.ambiguous));
   }
 
   // 答えの中の、from の関数から to の関数への矢印（名前で合わせ、ファイルが分かれば合わせる）

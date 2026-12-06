@@ -394,6 +394,16 @@ test('固定したコード: ピークから横・別の窓に固定し、コー
     await page.ev(escOn('document.activeElement'));
     assert.equal(await page.ev(`!!${R}.peekWidget`), false);
     assert.equal(await page.ev(`!!(document.activeElement && document.activeElement.closest('.cr-root'))`), true, 'コードにフォーカスが残る');
+
+    // 呼び出し階層: 関数名を打って Enter で、その関数を出す。印は SVG（字体で形が変わる文字を使わない）
+    await page.ev(`agentfindings.setSide('calls'), 1`);
+    assert.ok(await until(() => page.ev(`!!document.querySelector('.cr-c-query')`)), '名前を打つ欄がある');
+    await page.ev(`(() => { const q = document.querySelector('.cr-c-query'); q.focus(); q.value = 'g'; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1; })()`);
+    assert.ok(await until(async () => /^g/.test(await page.ev(`(document.querySelector('.cr-c-root') || {}).textContent || ''`))), '打った名前の関数が出る');
+    // このフォルダには索引が無いので、呼ぶ側の代わりに理由が出る（黙って空にしない）
+    assert.ok(await until(async () => /索引に無い/.test(await page.ev(`document.querySelector('.cr-calls').innerText`))), '見つからない理由が出る');
+    assert.equal(await page.ev(`!!document.querySelector('.cr-c-root .cr-sym-icon svg')`), true, '印は SVG');
+    assert.equal(await page.ev(`/ƒ/.test(document.querySelector('.cr-calls').textContent)`), false, '字体で形が変わる文字を使わない');
     page.close();
   } finally {
     proc.kill();

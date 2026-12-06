@@ -32,6 +32,46 @@ export function chevron(open) {
   return box;
 }
 
+// Marks for symbols in the call tree, drawn with lines in currentColor (the color comes from CSS)
+const SYMBOL = {
+  // a small cube, like editors' method icon
+  call: [{ d: 'M8 1.8 13.6 4.9v6.2L8 14.2 2.4 11.1V4.9z' }, { d: 'M2.6 5 8 8l5.4-3M8 8v6' }],
+  // an arrow into a slot: the function is reached through a pointer or a table
+  pointer: [{ d: 'M1.8 8h7.4M6.6 5.2 9.4 8l-2.8 2.8' }, { d: 'M11.6 2.8h2.6v10.4h-2.6' }],
+  // # for a macro
+  macro: [{ d: 'M6.4 2.5 5.2 13.5M10.8 2.5 9.6 13.5M2.6 6h11M2.2 10.2h11' }],
+  // a dashed ring: no definition seen
+  external: [{ tag: 'circle', cx: '8', cy: '8', r: '5.6', 'stroke-dasharray': '2.2 2' }, { tag: 'circle', cx: '8', cy: '8', r: '0.9', fill: 'currentColor', stroke: 'none' }],
+  // a page: code outside any function
+  outside: [{ d: 'M3.8 1.8h5.6l2.8 2.8v9.6H3.8z' }, { d: 'M9.4 1.8v2.8h2.8' }],
+};
+SYMBOL.reference = SYMBOL.pointer;
+
+export function symbolIcon(kind) {
+  const box = document.createElement('span');
+  const k = SYMBOL[kind] ? kind : 'call';
+  box.className = `cr-sym-icon cr-sym-${k}`;
+  const s = svg(SYMBOL[k], { size: '15' });
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '1.3');
+  s.setAttribute('stroke-linejoin', 'round');
+  s.setAttribute('stroke-linecap', 'round');
+  box.appendChild(s);
+  return box;
+}
+
+// Two arrows in a circle: look it up again
+export function refreshIcon() {
+  const s = svg([{ d: 'M12.9 6.4A5.1 5.1 0 1 0 13 9.6' }, { d: 'M13.2 2.6v3.9H9.3' }], { size: '15' });
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '1.4');
+  s.setAttribute('stroke-linecap', 'round');
+  s.setAttribute('stroke-linejoin', 'round');
+  return s;
+}
+
 // Kinds by file name: [mark text, css class]
 const BY_EXT = {
   c: ['C', 'c'], h: ['h', 'h'], cc: ['C+', 'cpp'], cpp: ['C+', 'cpp'], cxx: ['C+', 'cpp'], hh: ['h+', 'hpp'], hpp: ['h+', 'hpp'], hxx: ['h+', 'hpp'], inl: ['C+', 'cpp'],

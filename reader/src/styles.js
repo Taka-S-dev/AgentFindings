@@ -329,10 +329,30 @@ export const READER_CSS = `
 .cr-c-row { display: flex; align-items: center; gap: 5px; height: 24px; padding-right: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; }
 .cr-c-row:hover { background: var(--cr-hover-row); }
 .cr-c-row.cr-ex-focus { box-shadow: inset 0 0 0 1px var(--cr-accent); }
-.cr-c-f { flex: none; width: 14px; text-align: center; font: italic 12px var(--cr-font); color: var(--cr-tk-function); }
-.cr-c-k-pointer .cr-c-f, .cr-c-k-reference .cr-c-f { color: #b180d7; font-style: normal; }
-.cr-c-k-macro .cr-c-f { color: var(--cr-tk-macro); font-style: normal; font-weight: 700; }
-.cr-c-k-external .cr-c-f { color: var(--cr-muted); font-style: normal; }
+.cr-sym-icon { flex: none; display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; color: #b180d7; }
+.cr-sym-icon svg { display: block; }
+.cr-sym-pointer, .cr-sym-reference { color: #d7ba7d; }
+.cr-sym-macro { color: var(--cr-tk-macro); }
+.cr-sym-external, .cr-sym-outside { color: var(--cr-muted); }
+.cr-theme-light .cr-sym-call { color: #652d90; }
+.cr-theme-light .cr-sym-pointer, .cr-theme-light .cr-sym-reference { color: #9a6700; }
+.cr-calls .cr-toggle { display: inline-flex; align-items: center; justify-content: center; }
+.cr-c-qbox { position: relative; margin: 2px 8px 4px; }
+.cr-c-query { width: 100%; box-sizing: border-box; height: 24px; padding: 0 8px; border: 1px solid var(--cr-widget-border); border-radius: 3px; background: var(--cr-input-bg); color: var(--cr-fg); font: 13px var(--cr-font); outline: none; }
+.cr-c-query:focus { border-color: var(--cr-accent); }
+.cr-c-sugg { position: absolute; left: 0; right: 0; top: 26px; z-index: 5; max-height: 260px; overflow: auto; background: var(--cr-widget-bg); border: 1px solid var(--cr-widget-border); border-radius: 3px; box-shadow: var(--cr-widget-shadow); scrollbar-width: thin; }
+.cr-c-sugg[hidden] { display: none; }
+.cr-c-sugg-row { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.cr-c-sugg-row:hover { background: var(--cr-hover-row); }
+.cr-c-sugg-row.cr-ex-focus { background: rgba(55, 148, 255, 0.25); }
+.cr-c-def { flex: none; display: none; margin-left: 2px; padding: 0 6px; height: 18px; border: 1px solid var(--cr-widget-border); border-radius: 3px; background: var(--cr-widget-bg); color: var(--cr-muted); font-size: 11px; cursor: pointer; }
+.cr-c-row:hover .cr-c-def, .cr-c-row.cr-ex-focus .cr-c-def { display: inline-block; }
+.cr-c-def:hover { color: var(--cr-fg); border-color: var(--cr-accent); }
+.cr-c-site { display: flex; box-sizing: border-box; max-width: 100%; gap: 8px; height: 20px; align-items: center; padding-right: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; font: 12px var(--cr-font); color: var(--cr-muted); }
+.cr-c-site:hover { background: var(--cr-hover-row); color: var(--cr-fg); }
+.cr-c-site-ln { flex: none; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.cr-c-site-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cr-c-site-cur { color: var(--cr-fg); background: rgba(55, 148, 255, 0.14); box-shadow: inset 2px 0 0 var(--cr-accent); }
 .cr-c-name { font: 13px var(--cr-font); overflow: hidden; text-overflow: ellipsis; }
 .cr-c-k-external .cr-c-name, .cr-c-k-macro .cr-c-name { color: var(--cr-muted); }
 .cr-c-tag { flex: none; font-size: 10.5px; padding: 0 5px; border-radius: 8px; border: 1px dashed var(--cr-muted); color: var(--cr-muted); }
