@@ -227,3 +227,68 @@ test('シンボル検索の並び: 打ったとおりの名前を先に、「.�
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('カードに出す定義のまとまり: マクロの続き・構造体の中身・複数行の引数・上のコメント', async () => {
+  const { defSnippet } = await import('../src/snippet.mjs');
+  const src = [
+    '#define ONE 1', //                                     1
+    '#define TWO(a, b) do_two((a), \\', //                  2
+    '                          (b))', //                    3
+    '/* A point. */', //                                    4
+    'struct point {', //                                    5
+    '    int x;', //                                        6
+    '    int y;', //                                        7
+    '};', //                                                8
+    '// Adds two numbers.', //                              9
+    '// Returns the sum.', //                               10
+    'static int add(int a,', //                             11
+    '               int b) {', //                           12
+    '    return a + b;', //                                 13
+    '}', //                                                 14
+    'USE_MACRO(one,', //                                    15
+    '          two)', //                                    16
+    'int after_macro;', //                                  17
+    'static const char *names[] = {', //                    18
+    '    "a",', //                                          19
+    '};', //                                                20
+    '    RED = 3,', //                                      21
+  ];
+  assert.equal(defSnippet(src, 1).text, '#define ONE 1');
+  assert.equal(defSnippet(src, 2).text, '#define TWO(a, b) do_two((a), \\\n                          (b))', 'マクロは \\ の続きまで（値まで見える）');
+  assert.deepEqual(defSnippet(src, 5), { start: 4, text: '/* A point. */\nstruct point {\n    int x;\n    int y;\n};', cut: false }, '構造体は中身まで。上のコメントも');
+  assert.deepEqual(defSnippet(src, 11), { start: 9, text: '// Adds two numbers.\n// Returns the sum.\nstatic int add(int a,\n               int b)', cut: false }, '関数は本体の { の前まで');
+  assert.equal(defSnippet(src, 15).text, 'USE_MACRO(one,\n          two)', '括弧が閉じたら止める（次の行まで読まない）');
+  assert.equal(defSnippet(src, 18).text, 'static const char *names[] = {\n    "a",\n};', '初期値の { } の中は続ける');
+  assert.equal(defSnippet(src, 21).text, 'RED = 3,', 'enum の値は 1 行。字下げは外す');
+  const long = ['struct big {', ...Array.from({ length: 40 }, (_, i) => `    int f${i};`), '};'];
+  const big = defSnippet(long, 1);
+  assert.equal(big.cut, true);
+  assert.match(big.text, /\n…$/, '長いものは切ったことを書く');
+  assert.equal(defSnippet(src, 99), null);
+});
+
+test('メンバー: ctags の索引から構造体の名前つきで引き、近い所を先に。ふだんの定義には混ぜない', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentfindings-member-'));
+  try {
+    mkdirSync(join(dir, 'net'), { recursive: true });
+    mkdirSync(join(dir, 'other'), { recursive: true });
+    writeFileSync(join(dir, 'net', 'conn.h'), ['struct conn {', '    /* bytes left */', '    int length;', '    int (*read)(struct conn *c,', '                char *buf);', '};', ''].join('\n'));
+    writeFileSync(join(dir, 'net', 'conn.c'), 'int use(struct conn *c) { return c->length; }\n');
+    writeFileSync(join(dir, 'other', 'buf.h'), ['struct {', '    int length;', '} anon;', ''].join('\n'));
+    writeFileSync(join(dir, 'tags'), [
+      '!_TAG_FILE_FORMAT\t2\t/extended format/',
+      'length\tother/buf.h\t/^    int length;$/;"\tm\tline:2\tstruct:__anon1a2b',
+      'length\tnet/conn.h\t/^    int length;$/;"\tm\tline:3\tstruct:conn',
+      'read\tnet/conn.h\t/^    int (*read)(struct conn *c,$/;"\tm\tline:4\tstruct:conn',
+      'use\tnet/conn.c\t/^int use(struct conn *c) { return c->length; }$/;"\tf\tline:1',
+    ].join('\n') + '\n');
+    const s = new SourceRoot(dir);
+    const ms = s.defs('length', 'net/conn.c', { members: true });
+    assert.deepEqual(ms.map((d) => d.scope), ['struct conn', '名前の無い struct'], '同じフォルダを先に。名前の無い構造体は仮の名前を出さない');
+    assert.equal(ms[0].snippet.text, '/* bytes left */\nint length;', '上のコメントも');
+    assert.equal(s.defs('read', 'net/conn.c', { members: true })[0].snippet.text, 'int (*read)(struct conn *c,\n            char *buf);', '複数行の宣言も最後まで');
+    assert.deepEqual(s.defs('length', 'net/conn.c'), [], 'ふだんの定義（定義へ移る）にはメンバーを混ぜない');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -490,10 +490,10 @@ export class CodeView {
     return { text: v.text, meta: { encoding: v.encoding, newerThanIndex: v.newerThanIndex, index: v.index, defs: v.defs || [], size: v.size } };
   }
 
-  async indexDefs(name, from) {
-    const key = `${name}\n${from}`;
+  async indexDefs(name, from, member = false) {
+    const key = `${name}\n${from}\n${member ? 1 : 0}`;
     if (!this.defsCache.has(key)) {
-      const p = getJSON(this.inv(`/defs?name=${encodeURIComponent(name)}&from=${encodeURIComponent(from || '')}`)).then((v) => v.defs || []).catch(() => []);
+      const p = getJSON(this.inv(`/defs?name=${encodeURIComponent(name)}&from=${encodeURIComponent(from || '')}${member ? '&member=1' : ''}`)).then((v) => v.defs || []).catch(() => []);
       this.defsCache.set(key, p);
     }
     return this.defsCache.get(key);
@@ -503,7 +503,14 @@ export class CodeView {
     const m = this.app.model;
     const out = [];
     for (const n of m.nodes) if (n.name === ctx.word && !n.ambiguous && n.file) out.push({ uri: n.file, line: n.line || 1, name: ctx.word, from: 'graph' });
-    if (this.live) for (const d of await this.indexDefs(ctx.word, ctx.uri)) out.push({ uri: d.file, line: d.line || 1, name: ctx.word, static: d.static, kind: d.kind, from: 'index' });
+    if (this.live) {
+      // s->x・s.x の x は、構造体のメンバーの宣言へ（同じ名前の関数やマクロへは行かない）
+      const before = ctx.wordRange ? String(ctx.lineText || '').slice(0, ctx.wordRange.start) : '';
+      const member = /(->|\.)\s*$/.test(before);
+      let defs = member ? await this.indexDefs(ctx.word, ctx.uri, true) : [];
+      if (!defs.length) defs = await this.indexDefs(ctx.word, ctx.uri);
+      for (const d of defs) out.push({ uri: d.file, line: d.line || 1, name: ctx.word, static: d.static, kind: d.kind, from: 'index' });
+    }
     // C の決まり: 同じファイルの static があれば、それが呼ばれる
     const same = out.filter((o) => o.uri === ctx.uri && o.static);
     if (same.length === 1) return same;
@@ -582,11 +589,22 @@ export class CodeView {
     // 索引の定義（エージェントの答えではない）
     let indexPart = null;
     if (this.live) {
-      const defs = await this.indexDefs(word, uri);
+      // s->x・s.x の x はメンバーとして探す（同じ名前の関数やマクロと取り違えない）
+      const before = ctx.wordRange ? String(ctx.lineText || '').slice(0, ctx.wordRange.start) : '';
+      const member = /(->|\.)\s*$/.test(before);
+      const defs = await this.indexDefs(word, uri, member);
       if (ctx.signal && ctx.signal.aborted) return null;
-      if (defs.length) {
+      if (defs.length && member) {
         const d = defs[0];
-        indexPart = [{ code: String(d.text || '').trim(), language: ctx.doc ? ctx.doc.language : 'c' }, { meta: `手元の索引から: ${d.file}:${d.line}${defs.length > 1 ? `（ほか ${defs.length - 1} 個）` : ''}（ツールの出力ではない）` }];
+        const others = [...new Set(defs.slice(1).map((x) => x.scope).filter((x) => x && x !== d.scope))];
+        indexPart = [
+          { code: d.snippet ? d.snippet.text : String(d.text || '').trim(), language: ctx.doc ? ctx.doc.language : 'c' },
+          { meta: `手元の索引から: ${d.scope ? `${d.scope} のメンバー。` : 'メンバー。'}${d.file}:${d.line}${others.length ? `（同じ名前のメンバーがほかに ${others.length} 個: ${others.slice(0, 3).join('・')}${others.length > 3 ? ' など' : ''}。どれかは型で決まる）` : ''}（ツールの出力ではない）` },
+        ];
+      } else if (defs.length) {
+        const d = defs[0];
+        // 定義のまとまり（コメント・マクロの値・構造体の中身）。無ければ索引の 1 行
+        indexPart = [{ code: d.snippet ? d.snippet.text : String(d.text || '').trim(), language: ctx.doc ? ctx.doc.language : 'c' }, { meta: `手元の索引から: ${d.file}:${d.line}${defs.length > 1 ? `（ほか ${defs.length - 1} 個）` : ''}（ツールの出力ではない）` }];
       }
     }
     if (!parts.length && !indexPart) return null;

@@ -192,7 +192,7 @@ export function startServer(dir, opts = {}) {
         else if (url.pathname === '/files') json(200, src.ok ? src.files() : { files: [], capped: false });
         else if (url.pathname === '/dirs') json(200, src.ok ? src.dirs() : { dirs: [], capped: false });
         else if (url.pathname === '/refs') json(200, { name: url.searchParams.get('name'), ...(src.ok ? src.refs(url.searchParams.get('name')) : { how: '', refs: [], capped: false }) });
-        else json(200, { name: url.searchParams.get('name'), index: src.indexInfo(), defs: src.ok ? src.defs(url.searchParams.get('name'), url.searchParams.get('from') || '') : [] });
+        else json(200, { name: url.searchParams.get('name'), index: src.indexInfo(), defs: src.ok ? src.defs(url.searchParams.get('name'), url.searchParams.get('from') || '', { members: url.searchParams.get('member') === '1' }) : [] });
       } catch (e) {
         // コードのフォルダに無いファイルは、失敗ではなく「無い」という答え（画面は入力の行を出す）
         if (e instanceof SourceError && e.status === 404 && url.pathname === '/source') json(200, { missing: true, error: String(e.message) });

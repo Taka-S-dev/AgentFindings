@@ -9,6 +9,7 @@ import { readFileSync, statSync, realpathSync, existsSync, readdirSync } from 'n
 import { resolve, relative, isAbsolute, sep, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fuzzyMatch } from '../reader/src/fuzzy.js';
+import { defSnippet } from './snippet.mjs';
 
 export const MAX_SOURCE = 4 * 1024 * 1024;
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -58,12 +59,15 @@ export function parseCtags(text) {
     let kind = '';
     let lineNo = 0;
     let isStatic = false;
+    let scope = '';
     for (const f of fields) {
       const c = f.indexOf(':');
       if (c < 0) kind = f;
       else if (f.startsWith('kind:')) kind = f.slice(5);
       else if (f.startsWith('line:')) lineNo = Number(f.slice(5)) || 0;
       else if (f.startsWith('file:')) isStatic = true;
+      // メンバーが入っている構造体・共用体・enum（struct:ssl_method_st など）
+      else if (/^(struct|union|enum|class|typedef):/.test(f)) scope = f;
     }
     let pattern = '';
     if (/^\d+$/.test(addr)) lineNo = lineNo || Number(addr);
@@ -72,6 +76,8 @@ export function parseCtags(text) {
       if (m) pattern = m[1].replace(/\\([/\\?])/g, '$1');
     }
     const e = { name, file, line: lineNo, kind: kindName(kind), static: isStatic, pattern };
+    // 名前の無い構造体は ctags が仮の名前（__anon…）を付ける。人に見せる名前にする
+    if (scope) e.scope = scope.replace(':', ' ').replace(/^(\w+) __anon\w*$/, '名前の無い $1');
     if (!byName.has(name)) byName.set(name, []);
     byName.get(name).push(e);
     if (!byFile.has(file)) byFile.set(file, []);
@@ -259,16 +265,48 @@ export class SourceRoot {
     return { symbols: defs.slice(0, limit * 2).map((d) => ({ name: d.name, kind: d.kind, file: d.file, line: d.line, static: !!d.static, text: String(d.text || '').trim().slice(0, 200) })), how: kind, total: scored.length };
   }
 
-  // 名前の定義（索引から）。同じファイルのものを先に、関数を先に並べる
-  defs(name, fromFile) {
+  // 名前の定義（索引から）。同じファイルのものを先に、関数を先に並べる。
+  // members: 構造体のメンバーだけを返す（s->x の x に乗せたとき。メンバーは ctags の索引にしか無い）
+  defs(name, fromFile, opts = {}) {
     if (!NAME_RE.test(String(name || ''))) return [];
     const kind = this.indexInfo().kind;
     let list = [];
     if (kind === 'ctags') list = (this.ctags().byName.get(name) || []).map((e) => this.withLine(e));
     else if (kind === 'gtags') list = this.runGlobal(['-x', '--', name]);
-    list = list.filter((e) => e.kind !== 'prototype' && e.kind !== 'member' && e.kind !== 'extern');
-    const rank = (e) => (e.file === fromFile ? 0 : 2) + (e.kind === 'function' ? 0 : 1);
-    return list.sort((a, b) => rank(a) - rank(b) || a.file.localeCompare(b.file) || a.line - b.line);
+    list = opts.members ? list.filter((e) => e.kind === 'member') : list.filter((e) => e.kind !== 'prototype' && e.kind !== 'member' && e.kind !== 'extern');
+    // メンバーは同じ名前が多い（length など）。近い所から: 同じファイル → 同じフォルダ → ヘッダー → ほか
+    const dirOf = (f) => String(f || '').replace(/[^/]*$/, '');
+    const rank = opts.members
+      ? (e) => (e.file === fromFile ? 0 : dirOf(e.file) === dirOf(fromFile) ? 1 : /\.h(h|pp|xx)?$/i.test(e.file) ? 2 : 3)
+      : (e) => (e.file === fromFile ? 0 : 2) + (e.kind === 'function' ? 0 : 1);
+    list.sort((a, b) => rank(a) - rank(b) || a.file.localeCompare(b.file) || a.line - b.line);
+    // カードに出す定義のまとまり（コメント・マクロの続き・構造体の中身・複数行の引数）。上の 3 つだけ
+    for (const d of list.slice(0, 3)) {
+      const lines = this.fileLines(d.file);
+      const s = lines ? defSnippet(lines, d.line) : null;
+      if (s) d.snippet = s;
+    }
+    return list;
+  }
+
+  // ファイルの行（ルートの中だけ。読めなければ null）。変わるまで覚えておく
+  fileLines(rel) {
+    try {
+      const { abs } = this.locate(rel);
+      const st = statSync(abs);
+      if (!st.isFile() || st.size > MAX_SOURCE) return null;
+      const cache = this._lines || (this._lines = new Map());
+      const hit = cache.get(abs);
+      if (hit && hit.mtime === st.mtimeMs) return hit.lines;
+      const buf = readFileSync(abs);
+      if (looksBinary(buf)) return null;
+      const lines = decodeSource(buf).text.split(/\r?\n/);
+      if (cache.size > 200) cache.clear();
+      cache.set(abs, { mtime: st.mtimeMs, lines });
+      return lines;
+    } catch {
+      return null;
+    }
   }
 
   // フォルダの中身（ルートの中だけ）。'.' で始まるものと node_modules は出さない
@@ -442,7 +480,7 @@ export class SourceRoot {
 
   // tags に行番号が無く文の形だけあるときは、ファイルからその行を探す
   withLine(e) {
-    if (e.line || !e.pattern) return { name: e.name, file: e.file, line: e.line, kind: e.kind, static: e.static, text: e.pattern };
+    if (e.line || !e.pattern) return { name: e.name, file: e.file, line: e.line, kind: e.kind, static: e.static, text: e.pattern, ...(e.scope ? { scope: e.scope } : {}) };
     let line = 0;
     try {
       const { text } = decodeSource(readFileSync(join(this.real, e.file)));
@@ -452,7 +490,7 @@ export class SourceRoot {
       /* 見つからなければ 0 */
     }
     e.line = line;
-    return { name: e.name, file: e.file, line, kind: e.kind, static: e.static, text: e.pattern };
+    return { name: e.name, file: e.file, line, kind: e.kind, static: e.static, text: e.pattern, ...(e.scope ? { scope: e.scope } : {}) };
   }
 }
 
