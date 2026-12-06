@@ -48,7 +48,7 @@ export const PUBLIC = [
   'compileLanguage', 'tokenizeLine', 'LineTokenizer', 'tokenClass', 'BUILTIN_LANGUAGES',
   'MESSAGES_EN', 'MESSAGES_JA', 'format', 'parseBinding', 'eventStroke', 'Keymap', 'Commands',
   'DEFAULT_KEYS', 'VIM_KEYS', 'fuzzyMatch', 'fuzzyFilter', 'parseMarkdown', 'READER_CSS', 'installStyles',
-  'defineCodeReaderElement', 'analyzeStructure', 'FileExplorer', 'fileKind', 'SearchView', 'parseResultFilter', 'matchesFilter', 'parseFileLine', 'CallTree',
+  'defineCodeReaderElement', 'analyzeStructure', 'FileExplorer', 'fileKind', 'symbolIcon', 'SearchView', 'parseResultFilter', 'matchesFilter', 'parseFileLine', 'CallTree',
 ];
 
 export function readerVersion() {

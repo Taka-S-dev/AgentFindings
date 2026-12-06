@@ -15,7 +15,7 @@ export { READER_CSS, installStyles } from './styles.js';
 export { defineCodeReaderElement } from './element.js';
 export { analyzeStructure } from './structure.js';
 export { FileExplorer } from './explorer.js';
-export { fileKind } from './icons.js';
+export { fileKind, symbolIcon } from './icons.js';
 export { SearchView, parseResultFilter, matchesFilter } from './searchview.js';
 export { parseFileLine } from './quick.js';
 export { CallTree } from './calltree.js';

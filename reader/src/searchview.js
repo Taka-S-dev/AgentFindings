@@ -6,7 +6,7 @@
 // The search itself is a provider: `search({ query, regex, caseSensitive, wholeWord, include,
 // exclude, encoding, signal, onFile })` calls onFile({ path, encoding?, matches: [{ line, text, ranges:
 // [{ start, end }], scope?: { name, line } }] }) as files are found and resolves to
-// { capped?, error?, timedOut? }. A match with `scope` is shown under a "ƒ name" row.
+// { capped?, error?, timedOut? }. A match with `scope` is shown under a row with the function's name.
 //
 // - Results show while the search runs; a new search cancels the old one (AbortSignal)
 // - Up to 10 searches are kept as tabs
@@ -20,7 +20,7 @@ import { Emitter } from './events.js';
 import { el, clear } from './dom.js';
 import { installStyles } from './styles.js';
 import { MESSAGES_EN, format } from './i18n.js';
-import { defaultIcon, chevron } from './icons.js';
+import { defaultIcon, chevron, symbolIcon } from './icons.js';
 import { fuzzyMatch } from './fuzzy.js';
 
 const MAX_TABS = 10;
@@ -182,7 +182,7 @@ export class SearchView {
       this.groupByFunction = !this.groupByFunction;
       this.fnBtn.setAttribute('aria-pressed', String(this.groupByFunction));
       this._render();
-    } }, 'ƒ');
+    } }, symbolIcon('call'));
     this.collapseBtn = el('button', { class: 'cr-toggle', title: this.t('collapseAll'), 'aria-label': this.t('collapseAll'), onclick: () => {
       const tab = this.tabs[this.active];
       if (!tab) return;
@@ -456,7 +456,7 @@ export class SearchView {
       let lastScope = null;
       for (const m of ms) {
         if (this.groupByFunction && m.scope && (!lastScope || lastScope.name !== m.scope.name || lastScope.line !== m.scope.line)) {
-          this._row({ type: 'scope', path: f.path, line: m.scope.line, name: m.scope.name }, 'cr-s-scope', [el('span', { class: 'cr-s-f' }, 'ƒ'), el('span', null, m.scope.name)], `${m.scope.name} (${f.path}:${m.scope.line})`);
+          this._row({ type: 'scope', path: f.path, line: m.scope.line, name: m.scope.name }, 'cr-s-scope', [symbolIcon('call'), el('span', null, m.scope.name)], `${m.scope.name} (${f.path}:${m.scope.line})`);
           rows++;
         }
         if (this.groupByFunction && !m.scope && lastScope) {

@@ -5,6 +5,7 @@
 // コードのフォルダが無いとき（1 枚の HTML）は、図にある関数だけから探す。
 
 import { h, clearEl } from './dom.js';
+import { symbolIcon } from '../reader/src/index.js';
 
 export const SYM_KIND_JA = { function: '関数', func: '関数', struct: '構造体', union: '共用体', typedef: '型', type: '型', enum: '列挙', enumerator: '列挙子', macro: 'マクロ', define: 'マクロ', variable: '変数', var: '変数', member: 'メンバー', prototype: '宣言', class: 'クラス', method: 'メソッド' };
 // 絞り込みのまとまり（サーバーの symbolGroup と同じ分け方）
@@ -109,7 +110,8 @@ export class SymbolPane {
       const at = lq ? s.name.toLowerCase().indexOf(lq) : -1;
       const name = at >= 0 ? [s.name.slice(0, at), h('mark', null, s.name.slice(at, at + lq.length)), s.name.slice(at + lq.length)] : [s.name];
       const row = h('div', { class: 'sym-row', role: 'option', tabindex: '-1', 'aria-selected': 'false', title: `${kind} ${s.name}\n${s.file || ''}${s.line ? `:${s.line}` : ''}${s.detail ? `（${s.detail}）` : ''}`, onclick: () => this.open(i) },
-        h('span', { class: `sym-kind k-${(SYM_KIND_MARK[kind] || '?').toLowerCase()}`, title: kind }, SYM_KIND_MARK[kind] || '·'),
+        // 関数は、呼び出し階層と同じ SVG の印（ƒ の文字は字体によって 6 のように見える）
+        kind === '関数' || kind === 'メソッド' ? h('span', { class: 'sym-kind k-fn', title: kind }, symbolIcon('call')) : h('span', { class: `sym-kind k-${(SYM_KIND_MARK[kind] || '?').toLowerCase()}`, title: kind }, SYM_KIND_MARK[kind] || '·'),
         h('span', { class: 'sym-name' }, ...name),
         node ? h('button', { class: 'sym-graph', title: '図にある関数。押すと図で選ぶ', onclick: (ev) => { ev.stopPropagation(); this.app.gotoNode(node.id); } }, '図') : null,
         h('span', { class: 'sym-loc' }, s.file ? `${s.file.split('/').pop()}${s.line ? `:${s.line}` : ''}` : ''));

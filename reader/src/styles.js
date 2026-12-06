@@ -397,7 +397,8 @@ export const READER_CSS = `
 .cr-s-file .cr-ex-name { font-weight: 600; }
 .cr-s-count { margin-left: auto; flex: none; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--cr-hover-row); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
 .cr-s-scope { padding-left: 30px; color: var(--cr-tk-function); font: 12px var(--cr-font); }
-.cr-s-scope .cr-s-f { font-style: italic; color: var(--cr-muted); }
+.cr-s-scope .cr-sym-icon { width: 14px; height: 14px; }
+.cr-toggle .cr-sym-icon { color: inherit; }
 .cr-s-outside { color: var(--cr-muted); cursor: default; }
 .cr-s-match { padding-left: 30px; font: 12.5px var(--cr-font); }
 .cr-s-match.cr-s-in { padding-left: 44px; }
