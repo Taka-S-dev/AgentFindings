@@ -48,7 +48,7 @@ export class HoverController {
       this._cancelHide();
       return;
     }
-    if (ev.target.closest('.cr-widget') || ev.target.closest('.cr-zone')) return;
+    if (this.r.hits(ev.target, '.cr-widget, .cr-zone')) return;
     // No hover card while the right-click menu is open (it would sit under the menu)
     if (this.r.menu && this.r.menu.isOpen()) return;
     const t = this._targetAt(ev.clientX, ev.clientY, ev.target);

@@ -1567,10 +1567,17 @@ export class CodeReader {
     return rect.width || rect.height ? rect : row.getBoundingClientRect();
   }
 
+  // Is the event on one of this reader's own parts matching sel? A reader shown inside another
+  // reader's zone (the peek preview) sits inside that zone, so closest() alone finds the outer one
+  hits(target, sel) {
+    const e = target && target.closest ? target.closest(sel) : null;
+    return !!e && !e.contains(this.root);
+  }
+
   _onMouseDown(ev) {
     if (!this.doc) return;
     if (this.flash.active) this.flash.stop();
-    if (ev.target.closest('.cr-widget') || ev.target.closest('.cr-zone') || ev.target.closest('.cr-vbar') || ev.target.closest('.cr-crumbs')) return;
+    if (this.hits(ev.target, '.cr-widget, .cr-zone, .cr-vbar, .cr-crumbs')) return;
     if (ev.button !== 0) {
       if (ev.button === 2) this.focus();
       return;
@@ -1696,14 +1703,16 @@ export class CodeReader {
   }
 
   _onDblClick(ev) {
-    // handled in mousedown via ev.detail; still emit for hosts
-    if (ev.target.closest('.cr-widget')) return;
+    // handled in mousedown via ev.detail; still emit for hosts. A double-click in a zone (a peek panel's
+    // own reader) belongs to that reader, not to this one
+    if (this.hits(ev.target, '.cr-widget, .cr-zone')) return;
     const p = this.posFromPoint(ev.clientX, ev.clientY);
     if (p) this.emit('dblclick', { pos: p.pos, word: (this.wordAt(p.pos) || {}).text || '', originalEvent: ev });
   }
 
   _onContextMenu(ev) {
-    if (!this.options.contextMenu || ev.target.closest('.cr-widget')) return;
+    // A right-click in a zone (a peek panel's own reader) opens only that reader's menu
+    if (!this.options.contextMenu || this.hits(ev.target, '.cr-widget, .cr-zone')) return;
     const p = this.posFromPoint(ev.clientX, ev.clientY);
     if (!p) return;
     // Keep a selection the click falls inside; otherwise move the cursor there

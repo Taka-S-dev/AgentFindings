@@ -60,7 +60,14 @@ export class PeekWidget {
     const body = el('div', { class: 'cr-peek-body' }, this.previewEl, split, this.listEl);
     this.node = el('div', { class: 'cr-peek' }, head, body);
     this.node.style.height = `${height}px`;
-    this.node.addEventListener('mousedown', (ev) => ev.stopPropagation());
+    this.node.addEventListener('mousedown', (ev) => {
+      ev.stopPropagation();
+      // A press on the head (not a button) keeps the keys in the panel, so Escape still closes it
+      if (ev.target.closest('button, .cr-peek-preview, .cr-peek-list, .cr-peek-split')) return;
+      ev.preventDefault();
+      if (this.listEl) this.listEl.focus();
+      else this.child.focus();
+    });
     this.zone = r.addZone({ afterLine: line, height, node: this.node });
     this.child = new r.constructor(this.previewEl, {
       parent: r,

@@ -363,6 +363,37 @@ test('固定したコード: ピークから横・別の窓に固定し、コー
     assert.ok(await until(async () => (await page.ev(`document.querySelectorAll('.wb-tab-x').length`)) === 1));
     await page.ev(`document.querySelector('.wb-tab-x').click(), 1`);
     assert.ok(await until(async () => (await page.ev('agentfindings.pins.size')) === 0 && !/— a\.c/.test(await page.ev(tabs))), '× で消える');
+
+    // ピークの中のコードを押すとピークにフォーカスが入り、Esc で閉じる（外のコードの挟み込み欄と取り違えない）
+    const R = 'agentfindings.codeView.reader';
+    const openPeek = `${R}.peek({ line: 3, ch: 0 }, [{ uri: 'a.c', line: 65 }], { title: 'g', kind: 'definitions' }), 1`;
+    const inPeek = `!!(document.activeElement && document.activeElement.closest('.cr-peek'))`;
+    const press = (sel) => `(() => { const e = document.querySelector('${sel}'); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: r.left + 20, clientY: r.top + r.height / 2 })); return 1; })()`;
+    const escOn = (target) => `${target}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), 1`;
+    await page.ev(openPeek);
+    assert.ok(await until(() => page.ev(`!!document.querySelector('.cr-peek .cr-line .cr-code')`)), 'ピークの中身が出る');
+    await page.ev(`${R}.focus(), 1`);
+    await page.ev(press('.cr-peek .cr-line .cr-code'));
+    assert.equal(await page.ev(inPeek), true, 'ピークの中のコードを押すとピークにフォーカス');
+    await page.ev(escOn('document.activeElement'));
+    assert.equal(await page.ev(`!!${R}.peekWidget`), false, 'Esc で閉じる');
+    // 見出しを押してもピークにフォーカスが残る
+    await page.ev(openPeek);
+    assert.ok(await until(() => page.ev(`!!document.querySelector('.cr-peek-title')`)));
+    await page.ev(`${R}.focus(), 1`);
+    await page.ev(press('.cr-peek-title'));
+    assert.equal(await page.ev(inPeek), true, '見出しを押してもピークにフォーカス');
+    // フォーカスがどこにも無くても、Esc で開いているピークを閉じる
+    await page.ev('document.activeElement.blur(), 1');
+    await page.ev(escOn('document.body'));
+    assert.equal(await page.ev(`!!${R}.peekWidget`), false, 'フォーカスが外でも Esc で閉じる');
+    // コードの中の Esc で、画面がコードのフォーカスを外さない
+    await page.ev(openPeek);
+    assert.ok(await until(() => page.ev(`!!${R}.peekWidget`)));
+    await page.ev(`${R}.focus(), 1`);
+    await page.ev(escOn('document.activeElement'));
+    assert.equal(await page.ev(`!!${R}.peekWidget`), false);
+    assert.equal(await page.ev(`!!(document.activeElement && document.activeElement.closest('.cr-root'))`), true, 'コードにフォーカスが残る');
     page.close();
   } finally {
     proc.kill();

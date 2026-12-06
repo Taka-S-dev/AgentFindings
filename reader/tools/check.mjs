@@ -297,6 +297,26 @@ export async function run(outDir) {
     }
     await sleep(300);
     check('double-click in the code closes the peek', reopened && !(await evaluate('!!document.querySelector(".cr-peek")')), String(reopened));
+
+    // A right-click inside a peek opens only the peek's menu (not also the outer reader's)
+    const menus = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      r.peek({ line: 5, ch: 0 }, [{ uri: r.uri, line: 20 }], { title: 'x', kind: 'definitions' });
+      await wait(400);
+      const code = document.querySelector('.cr-peek .cr-line .cr-code');
+      const rc = code.getBoundingClientRect();
+      code.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: rc.left + 10, clientY: rc.top + rc.height / 2 }));
+      await wait(200);
+      const n = document.querySelectorAll('.cr-menu').length;
+      const inPeek = !!(document.querySelector('.cr-menu') && r.peekWidget && r.peekWidget.child.menu.isOpen());
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      for (const m of document.querySelectorAll('.cr-menu')) m.remove();
+      r.closePeek();
+      await wait(100);
+      return { n, inPeek };
+    })()`);
+    check('a right-click inside a peek opens one menu, the one of the peek', menus.n === 1 && menus.inPeek, JSON.stringify(menus));
     await evaluate('window.reader.setKeymap("default")');
 
     // Occurrences of the word at the cursor

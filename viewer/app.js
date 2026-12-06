@@ -1919,7 +1919,8 @@ export class App {
       return;
     }
     if (/INPUT|TEXTAREA|SELECT/.test(tag)) {
-      if (ev.key === 'Escape') ev.target.blur();
+      // 検索欄などは Esc で抜ける。コードの欄の入力はコードが Esc を使う（ピークを閉じる・選択を外す）
+      if (ev.key === 'Escape' && !(ev.target.closest && ev.target.closest('.cr-root'))) ev.target.blur();
       return;
     }
     if (ev.altKey && this.codeShown && this.isShown('graph') && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
@@ -1936,7 +1937,10 @@ export class App {
       ev.preventDefault();
       this.finder.open();
     } else if (ev.key === 'Escape') {
-      if (this.sel) this.select(null);
+      // フォーカスがコードの外にあっても、開いているピークを先に閉じる
+      const rd = this.codeShown && this.codeView.reader;
+      if (rd && rd.peekWidget) rd.closePeek();
+      else if (this.sel) this.select(null);
       else this.clearHighlights();
     } else if (this.explainKeyView(ev) && ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' ', 'f', 'c', 'C', 'p'].includes(ev.key)) {
       ev.preventDefault();
