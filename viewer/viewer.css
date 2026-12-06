@@ -471,7 +471,10 @@ svg .stub.frontier text { fill: var(--frontier); }
 svg .stub.cut text { fill: var(--cut); }
 svg .stub { cursor: pointer; }
 svg .stub rect.stub-bg { fill: var(--bg); opacity: 0.88; stroke: none; }
-svg .dimmed { opacity: 0.16; }
+/* 強調の外側。何があるかは読める濃さにする（関数名が読めないほど薄くしない） */
+svg .dimmed { opacity: 0.36; }
+svg .node.dimmed { opacity: 0.42; }
+svg .edge.dimmed { opacity: 0.3; }
 svg .node.reach-up rect.box { stroke: var(--up); stroke-width: 2.6; }
 svg .node.reach-down rect.box { stroke: var(--down); stroke-width: 2.6; }
 svg .edge.reach-up path.line { stroke: var(--up); }
@@ -833,7 +836,7 @@ body.ex-shoot *, body.ex-shoot *::before, body.ex-shoot *::after { animation: no
 .ex-figmark.st-refuted { color: #cf222e; }
 /* 乗せたものと、線やしっぽでつながったものだけを残す */
 .ex-svg :is(.ex-box, .ex-array, .ex-note, .ex-code, .ex-arrow) { transition: opacity 0.15s ease; }
-.ex-svg.ex-hover :is(.ex-box, .ex-array, .ex-note, .ex-code, .ex-arrow):not(.ex-hl) { opacity: 0.16; }
+.ex-svg.ex-hover :is(.ex-box, .ex-array, .ex-note, .ex-code, .ex-arrow):not(.ex-hl) { opacity: 0.3; }
 .ex-svg.ex-hover .ex-hl rect.box, .ex-svg.ex-hover .ex-arrow.ex-hl path.line { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--read) 75%, transparent)); }
 @media (prefers-reduced-motion: reduce) { .ex-svg :is(.ex-box, .ex-array, .ex-note, .ex-code, .ex-arrow) { transition: none; } }
 .ex-nav [hidden] { display: none; }
