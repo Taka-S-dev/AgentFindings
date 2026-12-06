@@ -163,7 +163,8 @@ export class App {
   buildDom() {
     const theme = localStorage.getItem('agentfindings.theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     document.documentElement.dataset.theme = theme;
-    this.titleEl = h('h1', { class: 'title' }, 'AgentFindings');
+    // 調査の題は、見出しの行にはいつも出さない（窓の題と概要のタブに出る）。読み上げ用には残す
+    this.titleEl = h('h1', { class: 'title sr-only' }, 'AgentFindings');
     this.searchInput = h('input', { type: 'search', placeholder: this.config.live ? 'ファイル・関数を探す（Ctrl+P）' : '図の関数・主張を探す（/）', title: this.config.live ? 'ファイル・シンボル・図の関数・主張をまとめて探す（Ctrl+P・/）。# でシンボルだけ、:120 で開いているファイルの行へ' : '図の関数・主張を探す（/）', 'aria-label': '探す', autocomplete: 'off', spellcheck: 'false' });
     this.searchResults = h('div', { class: 'search-results', hidden: true });
     this.liveDot = this.config.live ? h('span', { class: 'live-dot', title: 'フォルダを見張って、変わったら自動で読み直している' }) : null;
@@ -2417,8 +2418,6 @@ export class App {
     if (!el) return;
     clearEl(el);
     el.hidden = this.invs.length < 2;
-    // ボタンが題名を出すので、見出しの行の題名は重ねて出さない（読み上げ用には残す）
-    this.titleEl?.classList.toggle('sr-only', !el.hidden);
     if (el.hidden) return;
     const cur = this.invs.find((x) => x.id === this.inv) || this.invs[0];
     const others = this.invs.filter((x) => x.id !== this.inv);
