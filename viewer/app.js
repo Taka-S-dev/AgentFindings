@@ -1211,6 +1211,15 @@ export class App {
     const firstCode = !!this.config.source && !this.codeInit;
     if (firstCode) this.codeInit = true;
     this.graphView = new GraphView(wrap, {
+      // 拡大して見せている関数が変わったら、左下の「○○のまわりを拡大中」もその名前にする
+      onCenter: (id) => {
+        if (!this.partialView || !this.graphView || this.graphView.fitted) return;
+        const n = this.model.nodes.find((x) => x.id === id);
+        if (n && n.name !== this.partialView) {
+          this.partialView = n.name;
+          this.applyMarks();
+        }
+      },
       onNode: (id) => this.select({ type: 'node', id }),
       onNodeDbl: (id) => this.focusNeighborhood(id),
       onEdge: (id) => this.select({ type: 'edge', id }),

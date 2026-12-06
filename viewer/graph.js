@@ -335,7 +335,43 @@ export class GraphView {
     this.fitted = false;
     this.tx = fx === 0.5 ? r.width / 2 - (p.x + p.w / 2) * this.k : Math.max(24, r.width * fx) - p.x * this.k;
     this.ty = r.height / 2 - (p.y + p.h / 2) * this.k;
+    const want = this.tx;
+    // 左に寄せて見せるとき（入口から）は、図の左の端を見出しのすぐ右に合わせる（入口より左の関数を外に出さない）。
+    // それで入口が欄の右の外に出るほど図が左に広ければ、入口を左寄せにする
+    if (fx !== 0.5) {
+      this.tx = Infinity;
+      this.clampView(r);
+      if ((p.x + p.w) * this.k + this.tx > r.width - 24) this.tx = want;
+    }
+    this.clampView(r);
     this.applyTransform();
+    if (this.handlers.onCenter) this.handlers.onCenter(nodeId);
+  }
+
+  // 図の外の空白を、要るより多く見せない: 図が欄より大きければ、図の端を欄の端より内側に入れない
+  // （端の関数を真ん中に置いても、その外の何も無い所で欄の半分を使わない）。図が欄より小さければ真ん中に置く
+  clampView(r) {
+    if (!this.layout) return;
+    const m = 24;
+    // 帯の見出しがあれば、その幅（縦向きなら高さ）の分、図の頭を見出しの下に隠さない
+    let headX = 0;
+    let headY = 0;
+    if (this.laneInfo) {
+      // 見出しは図を動かすときに出すので、最初はまだ隠れている（幅が 0）。測る前に出しておく
+      this.laneHeads.hidden = false;
+      for (const { el } of this.laneInfo.heads) {
+        if (this.laneInfo.vertical) headY = Math.max(headY, el.offsetHeight);
+        else headX = Math.max(headX, el.offsetWidth);
+      }
+    }
+    const fit = (t, size, view, head) => {
+      const s = size * this.k;
+      const lo = m + head;
+      if (s + lo + m <= view) return lo + (view - lo - m - s) / 2;
+      return Math.min(lo, Math.max(view - m - s, t));
+    };
+    this.tx = fit(this.tx, this.layout.width, r.width, headX);
+    this.ty = fit(this.ty, this.layout.height, r.height, headY);
   }
 
   // model の nodes / edges のうち、見せるものだけを描く
