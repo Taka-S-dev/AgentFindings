@@ -531,3 +531,40 @@ test('上の検索欄: ファイル・シンボル・図の関数をまとめて
     }
   }
 });
+
+test('図の関数に定義の行が無い（path の段など）ときは、索引でそのファイルの定義を探して開く', { skip: !browser && 'Chrome か Edge が無い', timeout: 60000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentfindings-nodeline-test-'));
+  writeFileSync(join(dir, 'b.c'), ['// b', 'int h(void) {', '  return g();', '}', 'int g(void) { return 0; }', ''].join('\n'));
+  writeFileSync(join(dir, 'tags'), ['!_TAG_FILE_FORMAT\t2\t/extended format/', 'g\tb.c\t/^int g(void) { return 0; }$/;"\tf\tline:5', 'h\tb.c\t/^int h(void) {$/;"\tf\tline:2', ''].join('\n'));
+  // path の段には、呼んでいる行（call_line）しか無い。h の定義の行は出力に無い
+  writeFileSync(join(dir, 'p.json'), JSON.stringify({ from: 'h', to: 'g', found: true, path: [{ func: 'h', file: 'b.c', call_line: 3, text: 'return g();', confidence: 'high' }, { func: 'g' }] }));
+  const server = await startServer(dir, { port: 0, root: dir, log: () => {} });
+  const profile = mkdtempSync(join(tmpdir(), 'agentfindings-nodeline-prof-'));
+  const port = 9500 + Math.floor(Math.random() * 400);
+  const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--disable-extensions', server.url], { stdio: 'ignore' });
+  const list = async () => (await fetch(`http://127.0.0.1:${port}/json`)).json();
+  try {
+    const page = connect(await until(async () => (await list()).find((t) => t.type === 'page')));
+    assert.ok(await until(() => page.ev('!!(window.agentfindings && agentfindings.model)')));
+    assert.equal(await page.ev(`agentfindings.model.nodes.find((n) => n.name === 'h').line || 0`), 0, '出力に定義の行が無い');
+    await page.ev(`(() => { const n = agentfindings.model.nodes.find((x) => x.name === 'h'); agentfindings.openCodeFor({ type: 'node', id: n.id }); return 1; })()`);
+    const at = await until(async () => {
+      const v = await page.ev(`(() => { const r = agentfindings.codeView.reader; return r && r.doc ? r.uri + ':' + r.getCursor().line : ''; })()`);
+      return v === 'b.c:2' ? v : null;
+    });
+    assert.equal(at, 'b.c:2', 'ファイルの頭でなく、h の定義で開く');
+    page.close();
+  } finally {
+    proc.kill();
+    server.close();
+    for (let i = 0; i < 20; i++) {
+      try {
+        rmSync(profile, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true });
+        break;
+      } catch {
+        await sleep(150);
+      }
+    }
+  }
+});

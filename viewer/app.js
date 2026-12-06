@@ -1438,12 +1438,26 @@ export class App {
   openCodeFor(sel) {
     // コードを別の窓に出しているなら、そこで開く
     if (!this.solo && this.codeElsewhere(sel)) return;
+    this.pendingNodeOpen = null;
     const m = this.model;
     let file = '';
     let line = 0;
     if (sel.type === 'node') {
       const n = m.nodes.find((x) => x.id === sel.id);
       if (n && !n.ambiguous && n.file) [file, line] = [n.file, n.line];
+      // ツールの出力に定義の行が無い関数（path の段など）は、手元の索引でそのファイルの定義を探して開く。
+      // 見つからなければファイルの頭（それまでは今の場所のまま）
+      if (file && !line && this.codeView.live) {
+        if (!this.codeShown) this.toggleCode(true);
+        const want = { file, at: Date.now() };
+        this.pendingNodeOpen = want;
+        this.codeView.indexDefs(n.name, file).then((defs) => {
+          if (this.pendingNodeOpen !== want) return; // その間にほかを選んだ
+          const d = defs.find((x) => x.file === file && (x.kind === 'function' || !x.kind)) || defs.find((x) => x.file === file);
+          this.codeView.open(file, d ? d.line : 1, {});
+        });
+        return;
+      }
     } else if (sel.type === 'edge') {
       const e = m.edges.find((x) => x.id === sel.id);
       const ev = e && (e.evidence.find((x) => x.file && x.line) || e.evidence.find((x) => x.file));
