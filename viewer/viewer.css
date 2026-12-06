@@ -830,6 +830,26 @@ body.ex-shoot *, body.ex-shoot *::before, body.ex-shoot *::after { animation: no
 .ex-figmark.st-verified { color: #1a7f37; }
 .ex-figmark.st-hypothesis, .ex-figmark.st-open { color: #9a6700; }
 .ex-figmark.st-refuted { color: #cf222e; }
+/* 乗せたものと、線やしっぽでつながったものだけを残す */
+.ex-svg :is(.ex-box, .ex-array, .ex-note, .ex-code, .ex-arrow) { transition: opacity 0.15s ease; }
+.ex-svg.ex-hover :is(.ex-box, .ex-array, .ex-note, .ex-code, .ex-arrow):not(.ex-hl) { opacity: 0.16; }
+.ex-svg.ex-hover .ex-hl rect.box, .ex-svg.ex-hover .ex-arrow.ex-hl path.line { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--read) 75%, transparent)); }
+@media (prefers-reduced-motion: reduce) { .ex-svg :is(.ex-box, .ex-array, .ex-note, .ex-code, .ex-arrow) { transition: none; } }
+.ex-nav [hidden] { display: none; }
+.ex-play[aria-pressed="true"] { color: var(--read); border-color: var(--read); }
+/* HTML の図: 枠は明るい紙。確かさの印は枠の外の層に重ねる */
+.ex-stage.ex-pagestage { cursor: default; background-image: none; }
+/* 境目やタブをドラッグしている間は、枠（HTML の図）にマウスを取られないようにする */
+body.wb-resizing iframe, body.wb-dragging iframe, body.dragging iframe { pointer-events: none; }
+.ex-page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+.ex-pagemarks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ex-pmark { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; padding: 0 7px; border-radius: 9px; border: 1.4px solid currentColor; background: #fff; font: 600 11px/16px var(--font-ui); white-space: nowrap; cursor: pointer; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.ex-pmark:disabled { cursor: help; opacity: 1; }
+.ex-pmark.on-graph { color: #1f6feb; }
+.ex-pmark.ref-bad { color: #b35900; }
+.ex-pmark.st-verified { color: #1a7f37; }
+.ex-pmark.st-hypothesis, .ex-pmark.st-open { color: #9a6700; }
+.ex-pmark.st-refuted { color: #cf222e; }
 .ex-figsum { position: absolute; left: 10px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--muted); pointer-events: none; }
 /* 場面に人が付けたこと: 意図と違う・名前を変えた・隠した */
 .ex-pill.judged { border-color: var(--low); box-shadow: inset 0 -2px 0 var(--low); }

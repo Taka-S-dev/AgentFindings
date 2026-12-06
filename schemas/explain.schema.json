@@ -56,6 +56,15 @@
             "type": "string",
             "description": "draw.io で書き出した .drawio.svg（解説と同じフォルダの中）。あれば items は使わない"
           },
+          "html": {
+            "type": "string",
+            "description": "HTML で描いた図（.html、解説と同じフォルダの中）。外とつながらない枠で動かす。要素の data-ref・data-claim だけを結び、data-step で手順に合わせて出す。あれば items と drawio は使わない"
+          },
+          "seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "再生のとき、この場面の 1 つの手順を出しておく秒数（既定は 3）"
+          },
           "items": {
             "type": "array",
             "items": {

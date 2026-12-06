@@ -43,10 +43,16 @@ AgentFindings のリポジトリの `bin/agentfindings.mjs` を Node で動か�
      移り変わり・レーンに分けた流れ）は draw.io で描く。`.drawio` を書き、関数の部品は `<object ref="関数">`、
      言い切る文の部品は `<object claim="c1">` で包む。`agentfindings drawio <図.drawio>` で `.drawio.svg` に書き出し、
      場面に `"drawio": "<図>.drawio.svg"` と書く。1 ファイル 1 ページ。結べない部品・線は描いたものとして出る
+   - 動きで見せたい図（流れを再生する・乗せると光る・値が順に変わる）は HTML で描き、場面に `"html": "<図>.html"` と書く。
+     関数を表す要素に `data-ref="関数"`、言い切る文の要素に `data-claim="c1"`、順に出す要素に `data-step="2"` を直接書く。
+     HTML は外とつながらない枠で動く（通信・外の読み込みはできない）。確かさの印は HTML に描かない（画面が外から重ねる）。
+     枠の大きさに合わせて描くが、箱は中身の幅で真ん中に寄せる（欄いっぱいに伸ばさない）。
+     画面の明るさは `<html data-af-theme="dark" | "light">` で来るので、色を変数にして暗い画面の色も書く
    - 書いたら `agentfindings shot work/<名前> --root <コード> --step all` で撮る。`layout.json` の `problems`
      （重なり・線の横切り・文の重なり・はみ出し・小さすぎ）を、`move` や書いてある数のとおりに直して撮り直す。
      0 になったら写真を見て、言いたいことが図で伝わるかを確かめる。draw.io の図の場面は置き方を測らないので、
-     写真で文字の重なり・線の横切りを見て、`.drawio` を直して書き出し直す
+     写真で文字の重なり・線の横切りを見て、`.drawio` を直して書き出し直す。HTML の図の場面も置き方は測らないので、
+     `problems`（エラー・はみ出し・結べない `data-ref`）を直し、写真で見せ方を確かめる
 8. 見せる: `agentfindings build work/<名前> -o work/<名前>/view.html` で 1 枚の HTML を作り、場所を伝える。
    人が続けて見るなら `agentfindings serve work/<名前>` で、ファイルを足すたびに画面が読み直される。
    外に出せないコードなら、ブラウザではなく `agentfindings open work/<名前>` を勧める（専用の窓。ブラウザの

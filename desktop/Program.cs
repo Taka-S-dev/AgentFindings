@@ -461,7 +461,9 @@ internal sealed class MainForm : Form
         };
         core.FrameNavigationStarting += (_, e) =>
         {
-            if (e.Uri == "about:blank") return;
+            // about:srcdoc は、画面が自分で中身を渡した枠（解説の HTML の図。sandbox で外とつながらない）。
+            // 枠から外のページへ移るのは、ここで止めたまま
+            if (e.Uri == "about:blank" || e.Uri == "about:srcdoc") return;
             e.Cancel = true;
             _guard.BlockedNavigations.Add(e.Uri);
         };

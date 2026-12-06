@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>INSERT の 1 行が通る道</title>
+<style>
+  /* 画面の明るさは <html data-af-theme="dark" | "light"> で来る。暗い画面では暗い紙にする */
+  :root { --bg: #ffffff; --box: #ffffff; --ink: #1f2328; --muted: #656d76; --line: #8c959f; --hot: #0969da; --warn: #9a6700; --tag-bg: #fff8c5; --tag-line: #d4a72c; }
+  html[data-af-theme="dark"] { --bg: #1d2024; --box: #262a2f; --ink: #e6e3dc; --muted: #a9a59c; --line: #6f7681; --hot: #6ea8f0; --warn: #d6a43a; --tag-bg: #3a3320; --tag-line: #a07d2a; }
+  html { background: var(--bg); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.5 system-ui, "Segoe UI", "Yu Gothic UI", sans-serif; color: var(--ink); display: flex; flex-direction: column; justify-content: center; padding: 24px 40px; gap: 18px; }
+  /* 箱は中身の幅にして真ん中に寄せる（欄いっぱいに伸ばすと、広い画面で間延びする） */
+  .lane { position: relative; margin-top: 34px; display: grid; grid-template-columns: repeat(4, max-content); justify-content: center; gap: 72px; align-items: center; }
+  .fn { position: relative; z-index: 1; border: 2px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--box); transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s; }
+  .fn b { display: block; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+  .fn small { color: var(--muted); }
+  .fn.hot { border-color: var(--hot); box-shadow: 0 0 0 4px rgb(9 105 218 / 0.15); }
+  .lane.dim .fn:not(.hot) { opacity: 0.35; }
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .wire { fill: none; stroke: var(--line); stroke-width: 2; transition: stroke 0.2s, opacity 0.2s; }
+  .wire.ptr { stroke-dasharray: 6 5; stroke: var(--warn); }
+  .wire.hot { stroke: var(--hot); stroke-width: 3; }
+  .lane.dim .wire:not(.hot) { opacity: 0.25; }
+  .dot { fill: var(--hot); }
+  .tag { position: absolute; z-index: 2; transform: translate(-50%, -100%); font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--tag-bg); border: 1px solid var(--tag-line); color: var(--ink); white-space: nowrap; }
+  .say { min-height: 3em; font-size: 15px; max-width: 980px; margin: 0 auto; width: 100%; }
+  .say p { margin: 0; }
+  [data-af-new] { animation: pop 0.45s ease-out; }
+  @keyframes pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { [data-af-new] { animation: none; } }
+</style>
+</head>
+<body>
+  <div class="lane" id="lane">
+    <svg class="wires" id="wires"></svg>
+    <div class="fn" id="f1" data-ref="ExecInsert" data-step="1"><b>ExecInsert</b><small>INSERT の 1 行を実行</small></div>
+    <div class="fn" id="f2" data-ref="table_tuple_insert" data-step="2"><b>table_tuple_insert</b><small>表の種類ごとの入口</small></div>
+    <div class="fn" id="f3" data-ref="heapam_tuple_insert" data-step="3"><b>heapam_tuple_insert</b><small>heap の挿入</small></div>
+    <div class="fn" id="f4" data-ref="heap_insert" data-step="4"><b>heap_insert</b><small>ページにタプルを書く</small></div>
+    <span class="tag" id="ptr" data-claim="c4" data-step="3">rd_tableam-&gt;tuple_insert（関数ポインタ）</span>
+  </div>
+  <div class="say">
+    <p data-step="1">1. <b>ExecInsert</b> が 1 行の INSERT を始める。</p>
+    <p data-step="2">2. 表の種類を気にせず <b>table_tuple_insert</b> を呼ぶ。</p>
+    <p data-step="3">3. ここだけ関数ポインタを通る。heap の表なら <b>heapam_tuple_insert</b> に入る。</p>
+    <p data-step="4">4. 最後に <b>heap_insert</b> がページにタプルを書く。箱に乗せると、つながりが光る。</p>
+  </div>
+<script>
+  // 線を引き直す（大きさが変わったら）。手順に合わせて、いまの段を点が流れる
+  const lane = document.getElementById('lane');
+  const wires = document.getElementById('wires');
+  const fns = ['f1', 'f2', 'f3', 'f4'].map((id) => document.getElementById(id));
+  const NS = 'http://www.w3.org/2000/svg';
+  let step = 1;
+  let paths = [];
+
+  function draw() {
+    wires.replaceChildren();
+    const base = lane.getBoundingClientRect();
+    paths = [];
+    for (let i = 0; i < 3; i++) {
+      const a = fns[i].getBoundingClientRect();
+      const b = fns[i + 1].getBoundingClientRect();
+      const y = a.top + a.height / 2 - base.top;
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', `M${a.right - base.left},${y} L${b.left - base.left - 6},${y}`);
+      p.setAttribute('class', `wire${i === 1 ? ' ptr' : ''}`);
+      p.setAttribute('marker-end', 'url(#ah)');
+      p.dataset.from = fns[i].id;
+      p.dataset.to = fns[i + 1].id;
+      p.style.visibility = i + 2 <= step ? 'visible' : 'hidden';
+      wires.appendChild(p);
+      paths.push(p);
+    }
+    const defs = document.createElementNS(NS, 'defs');
+    defs.innerHTML = '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>';
+    wires.prepend(defs);
+    // 関数ポインタの札を、真ん中の線の上に置く
+    const tag = document.getElementById('ptr');
+    const a = fns[1].getBoundingClientRect();
+    const b = fns[2].getBoundingClientRect();
+    tag.style.left = `${(a.right + b.left) / 2 - base.left}px`;
+    tag.style.top = `${a.top - base.top - 10}px`;
+    flow();
+  }
+
+  // いまの段（手順 - 1 本目の線）を、点が流れる
+  function flow() {
+    const p = paths[step - 2];
+    if (!p) return;
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('r', '6');
+    dot.setAttribute('class', 'dot');
+    wires.appendChild(dot);
+    const len = p.getTotalLength();
+    const t0 = performance.now();
+    const go = (t) => {
+      const k = Math.min(1, (t - t0) / 900);
+      const q = p.getPointAtLength(len * k);
+      dot.setAttribute('cx', q.x);
+      dot.setAttribute('cy', q.y);
+      if (k < 1) requestAnimationFrame(go);
+      else dot.remove();
+    };
+    requestAnimationFrame(go);
+  }
+
+  // 箱に乗せると、その箱と、つながった線・箱だけを残す
+  for (const f of fns) {
+    f.addEventListener('mouseenter', () => {
+      lane.classList.add('dim');
+      f.classList.add('hot');
+      for (const p of paths) {
+        if (p.dataset.from === f.id || p.dataset.to === f.id) {
+          p.classList.add('hot');
+          document.getElementById(p.dataset.from === f.id ? p.dataset.to : p.dataset.from).classList.add('hot');
+        }
+      }
+    });
+    f.addEventListener('mouseleave', () => {
+      lane.classList.remove('dim');
+      for (const x of document.querySelectorAll('.hot')) x.classList.remove('hot');
+    });
+  }
+
+  // 画面が手順を送ると af-step が来る
+  addEventListener('af-step', (e) => {
+    step = e.detail.step;
+    draw();
+  });
+  addEventListener('resize', draw);
+  addEventListener('load', draw);
+</script>
+</body>
+</html>

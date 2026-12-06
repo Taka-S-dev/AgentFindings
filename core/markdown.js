@@ -158,6 +158,10 @@ export function modelToMarkdown(model) {
         out.push('');
         out.push(`図: \`${s.figure.file}\`（draw.io）`);
       }
+      if (s.page) {
+        out.push('');
+        out.push(`図: \`${s.page.file}\`（HTML。図の中は描いたもので、確かめていない）`);
+      }
       if (s.text) {
         out.push('');
         out.push(s.text);

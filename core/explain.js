@@ -9,6 +9,7 @@
 //   - コードは今のファイルから読む。エージェントが写した文（text）があれば、今の行と比べる
 //   - 場面は draw.io で描いた図（drawio: 書き出した SVG）でもよい。図の部品に付けた ref・claim は
 //     上と同じ決まりで結ぶ。部品どうしをつなぐ線は、両端が結んだ部品で入力の矢印があるときだけ確かさを持つ
+//   - 場面は HTML で描いた図（html）でもよい。中は全部描いたもので、要素の data-ref・data-claim だけを結ぶ
 // 形の説明は docs/explain-format.md。
 
 import { arr, str, num, isObj, normPath, formatOf } from './util.js';
@@ -158,6 +159,55 @@ function figureItems(cells) {
   return items;
 }
 
+// ---- HTML の図 ----
+//
+// 箱と矢印でも draw.io でも描きにくい、動きのある図（乗せると光る・流れを再生する）は、HTML で描いて場面に置く。
+// 画面では外とつながらない枠（sandbox の iframe）の中で動かす。中は自由に描けるので、図そのものはすべて
+// 「描いたもの」として扱う。確かさは、要素に書いた data-ref・data-claim だけを結び、印は枠の外から重ねる。
+// ここでは HTML を読むだけ（動かさない）。書いてある data-ref・data-claim・data-step を拾う。
+
+const HTML_ENT = { lt: '<', gt: '>', quot: '"', amp: '&', apos: "'", nbsp: ' ' };
+function unescapeHtml(s) {
+  return String(s).replace(/&(#[xX][0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (m, e) => {
+    if (e[0] !== '#') return HTML_ENT[e.toLowerCase()] ?? m;
+    const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+  });
+}
+
+export function parseHtmlPage(html) {
+  const out = { refs: [], claims: [], steps: 1 };
+  // スクリプト・スタイル・コメントの中は見ない（そこに書いた文字は要素の印ではない）
+  const body = String(html || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, '');
+  const refs = new Set();
+  const claims = new Set();
+  for (const m of body.matchAll(/<[a-zA-Z][\w:-]*\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g)) {
+    for (const a of m[1].matchAll(/\b(data-ref|data-claim|data-step)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)) {
+      const name = a[1].toLowerCase();
+      const v = unescapeHtml(a[2] ?? a[3] ?? a[4] ?? '').trim();
+      if (!v) continue;
+      if (name === 'data-ref') refs.add(v);
+      else if (name === 'data-claim') claims.add(v);
+      else if (/^\d+$/.test(v)) out.steps = Math.max(out.steps, Math.min(99, Number(v)));
+    }
+  }
+  out.refs = [...refs];
+  out.claims = [...claims];
+  return out;
+}
+
+// HTML の図の印を、結び付けと数のための項目にする（描くのは HTML そのもの）。
+// 同じ data-ref・data-claim を書いた要素は、どれも同じ項目に結ぶ
+function pageItems(page) {
+  const base = { at: null, size: null, step: 1, tone: '', page: true };
+  return [
+    ...page.refs.map((r) => ({ ...base, id: `ref:${r}`, key: r, kind: 'box', text: r, sub: '', ref: parseRef(r) })),
+    ...page.claims.map((c) => ({ ...base, id: `claim:${c}`, key: c, kind: 'note', text: '', to: '', point: null, claim: c })),
+  ];
+}
+
 // コードの吹き出し: 場面を出すと、コードの欄のその行の下に説明が出る。
 // { file, lines: "120-128" | 120, text, claim?, step?, quote?（エージェントが写した行。今の行と比べる） }
 function readCallouts(s, scene, problem) {
@@ -182,7 +232,32 @@ export function normalizeExplain(doc, v, assets) {
   arr(v.scenes).forEach((s, si) => {
     if (!isObj(s)) return;
     const scene = { id: str(s.id) || `s${si + 1}`, title: str(s.title) || `場面 ${si + 1}`, point: str(s.point), text: str(s.text), items: [], steps: 1 };
+    // 再生のとき、この場面の 1 つの手順を出しておく秒数（無ければ画面の既定）
+    const secs = num(s.seconds);
+    if (secs > 0) scene.seconds = Math.min(600, secs);
     const ids = new Set();
+    const pageFile = typeof s.html === 'string' ? s.html.trim() : '';
+    if (pageFile) {
+      if (arr(s.items).length) problem(`${scene.title}: HTML の図（html）のある場面では items を描かない。HTML の中に描く`);
+      if (s.drawio) problem(`${scene.title}: html と drawio は 1 つの場面にどちらか 1 つ。html を出す`);
+      const html = assets && typeof assets[pageFile] === 'string' ? assets[pageFile] : null;
+      scene.page = { file: pageFile, html: html || '', steps: 1 };
+      if (html === null) problem(`${scene.title}: HTML の図「${pageFile}」を読めない（解説と同じフォルダの中の .html を指す）`);
+      else {
+        const pg = parseHtmlPage(html);
+        scene.page.steps = pg.steps;
+        scene.items = pageItems(pg);
+        for (const it of scene.items) {
+          if (it.kind === 'box' && !it.ref) problem(`${scene.title}: HTML の図の data-ref「${it.key}」が読めない`);
+        }
+        scene.steps = pg.steps;
+      }
+      if (assets) doc.assets = assets;
+      scene.callouts = readCallouts(s, scene, problem);
+      for (const c of scene.callouts) scene.steps = Math.max(scene.steps, c.step);
+      ex.scenes.push(scene);
+      return;
+    }
     const fig = typeof s.drawio === 'string' ? s.drawio.trim() : '';
     if (fig) {
       if (arr(s.items).length) problem(`${scene.title}: 図（drawio）のある場面では items を描かない。図の中に描く`);

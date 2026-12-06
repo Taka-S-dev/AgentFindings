@@ -100,7 +100,7 @@ export function collectInputs(paths, opts = {}) {
       if (existsSync(abs) && statSync(abs).isFile()) add(abs);
     }
   }
-  // 解説の場面が指す図（draw.io で書き出した SVG）を読む。解説のフォルダの中の .svg だけ
+  // 解説の場面が指す図（draw.io で書き出した SVG、HTML の図）を読む。解説のフォルダの中の .svg・.html だけ
   for (const inp of out) {
     let v;
     try {
@@ -110,11 +110,14 @@ export function collectInputs(paths, opts = {}) {
     }
     if (!formatOf(v).startsWith('explain/') || !Array.isArray(v.scenes)) continue;
     const dir = inp.path === '-' ? process.cwd() : dirname(inp.path);
+    const wanted = [];
     for (const s of v.scenes) {
-      const f = s && typeof s.drawio === 'string' ? s.drawio : '';
-      if (!f) continue;
+      if (s && typeof s.drawio === 'string' && s.drawio) wanted.push([s.drawio, ['.svg']]);
+      if (s && typeof s.html === 'string' && s.html) wanted.push([s.html, ['.html', '.htm']]);
+    }
+    for (const [f, exts] of wanted) {
       const abs = resolve(dir, f);
-      if (extname(abs).toLowerCase() !== '.svg' || !existsSync(abs)) continue;
+      if (!exts.includes(extname(abs).toLowerCase()) || !existsSync(abs)) continue;
       // 中にあるかは、リンクをたどった先の本当の場所で見る（フォルダの外を指すリンクで外のファイルを読まない）
       let real;
       try {

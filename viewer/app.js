@@ -1938,10 +1938,11 @@ export class App {
     } else if (ev.key === 'Escape') {
       if (this.sel) this.select(null);
       else this.clearHighlights();
-    } else if (this.explainKeyView(ev) && ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' ', 'f', 'c', 'C'].includes(ev.key)) {
+    } else if (this.explainKeyView(ev) && ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' ', 'f', 'c', 'C', 'p'].includes(ev.key)) {
       ev.preventDefault();
       const exv = this.explainKeyView(ev);
       if (ev.key === 'f') exv.fit();
+      else if (ev.key === 'p') exv.togglePlay();
       else if (ev.key === 'c') exv.nextCallout();
       else if (ev.key === 'C') this.codeView.toggleAllCallouts();
       else exv.step(['ArrowRight', 'PageDown', ' '].includes(ev.key) ? 1 : -1);
@@ -2265,6 +2266,8 @@ export class App {
     for (const pin of this.pins.values()) pin.setTheme(t);
     if (this.finder.preview) this.finder.preview.setTheme(t);
     if (this.model) this.renderView();
+    // 解説を横や下に置いていても、HTML の図に新しい明るさを渡す
+    this.redrawExplain();
   }
 
   // ---- 入力を足す ----

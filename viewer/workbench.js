@@ -593,10 +593,12 @@ export class Workbench {
       ev.dataTransfer.effectAllowed = 'move';
       // ドラッグを始めたその場で画面を変えると、ドラッグが止まるので後で（もう離していたら出さない）
       this.dragging = true;
+      document.body.classList.add('wb-dragging'); // 枠（HTML の図）にドラッグを取られないように
       if (!this.opts.solo) setTimeout(() => this.dragging && this.showDrop(), 0);
     });
     t.addEventListener('dragend', (ev) => {
       this.dragging = false;
+      document.body.classList.remove('wb-dragging');
       this.hideDrop();
       if (this.opts.solo || ev.dataTransfer.dropEffect !== 'none') return;
       const out = ev.screenX < window.screenX || ev.screenX > window.screenX + window.outerWidth || ev.screenY < window.screenY || ev.screenY > window.screenY + window.outerHeight;

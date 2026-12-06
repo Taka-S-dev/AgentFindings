@@ -8,7 +8,7 @@ import { normalizeText, normalizeValue } from '../core/normalize.js';
 import { collectInputs } from '../src/build.mjs';
 import { buildModel } from '../core/model.js';
 import { modelToMarkdown } from '../core/markdown.js';
-import { parseRef, explainCounts, splitTarget, cellIndex, parseDrawio } from '../core/explain.js';
+import { parseRef, explainCounts, splitTarget, cellIndex, parseDrawio, parseHtmlPage } from '../core/explain.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // 画面と同じ読み方（解説が指す draw.io の図も読む）
@@ -222,4 +222,42 @@ test('コードの吹き出し: 場所と主張を読み、手順を数え、ま
   const bad = explain([{ title: 'S', callouts: [{ id: 'x', text: 't' }, { file: 'a.c', lines: '3-1', text: 'u' }] }]);
   assert.match(bad.explain.problems.join('\n'), /吹き出し「x」に file と lines が要る/);
   assert.deepEqual(bad.explain.scenes[0].callouts[0].range, [3, 3], '逆さの範囲は始まりの行だけ');
+});
+
+test('HTML の図: data-ref・data-claim・data-step を拾い、スクリプトとコメントの中は見ない', () => {
+  const pg1 = parseHtmlPage(`<div data-ref="heap_insert" data-step='3'>a</div><span data-claim=c4>b</span>
+<p data-ref="f@a.c" DATA-STEP="2" title="x > y"></p><div data-ref="heap_insert"></div>
+<!-- <div data-ref="in_comment"></div> --><script>el.innerHTML = '<div data-ref="in_script" data-step="9">'</script>
+<style>[data-ref="in_style"]{}</style><div data-ref="&amp;amp" data-step="x"></div>`);
+  assert.deepEqual(pg1.refs, ['heap_insert', 'f@a.c', '&amp']);
+  assert.deepEqual(pg1.claims, ['c4']);
+  assert.equal(pg1.steps, 3);
+
+  const m = buildModel(pg());
+  const sc = m.explains[0].scenes.find((s) => s.id === 'flow');
+  assert.equal(sc.page.file, 'flow.html');
+  assert.equal(sc.steps, 4);
+  assert.deepEqual(sc.items.filter((it) => it.kind === 'box').map((it) => [it.key, !!it.node]), [['ExecInsert', true], ['table_tuple_insert', true], ['heapam_tuple_insert', true], ['heap_insert', true]]);
+  assert.equal(sc.items.find((it) => it.kind === 'note').claimStatus, 'hypothesis', 'data-claim は主張の状態を持つ');
+  assert.match(modelToMarkdown(m), /図: `flow.html`（HTML。図の中は描いたもので、確かめていない）/);
+
+  const d = explain([{ title: 'S', html: 'nope.html', drawio: 'x.svg', items: [{ id: 'x' }], seconds: 5 }]);
+  const p = d.explain.problems.join('\n');
+  assert.match(p, /HTML の中に描く/);
+  assert.match(p, /どちらか 1 つ/);
+  assert.match(p, /「nope.html」を読めない/);
+  assert.equal(d.explain.scenes[0].seconds, 5);
+});
+
+test('HTML の図のファイルは、解説のフォルダの中の .html だけを読む', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentfindings-page-'));
+  try {
+    writeFileSync(join(dir, 'a.html'), '<p data-ref="f">a</p>');
+    writeFileSync(join(dir, 'b.txt'), 'secret');
+    writeFileSync(join(dir, 'explain.json'), JSON.stringify({ agentfindings: 'explain/1', scenes: [{ html: 'a.html' }, { html: 'b.txt' }, { html: '../x.html' }] }));
+    const [inp] = collectInputs([dir]);
+    assert.deepEqual(Object.keys(inp.assets), ['a.html']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -13,6 +13,7 @@ import { popMenu } from './workbench.js';
 const U = 100; // at・size の 1 は 100px
 const PAD = 12;
 const CODE_MAX_LINES = 40;
+const PLAY_SECONDS = 3; // 再生のとき、1 つの手順を出しておく秒数（場面の seconds で変えられる）
 const sameText = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
 // 折り返しは測ったままの幅で決める（textWidth は日本語に余白を足すので、それで折ると短く切れる）
@@ -266,18 +267,21 @@ export class ExplainView {
       h('div', { class: 'ex-where', title: pick ? '' : `${ex.title || ex.name}${ex.question ? `
 ${ex.question}` : ''}` },
         pick,
-        h('div', { class: 'ex-line' }, pills, sc.steps > 1 ? h('span', { class: 'ex-count' }, `手順 ${p.step}/${sc.steps}`) : null)),
+        h('div', { class: 'ex-line' }, pills, (this.countEl = sc.steps > 1 ? h('span', { class: 'ex-count' }, `手順 ${p.step}/${sc.steps}`) : null))),
       h('div', { class: 'ex-titlebox' },
         h('h2', { class: 'ex-title', title: `${title}
 （ダブルクリックで名前を変える）`, ondblclick: () => this.rename(ex, sc) }, title),
         h('button', { class: 'btn small ex-more', title: 'この場面: 名前を変える・意図と違うと付ける・隠す', 'aria-label': 'この場面の操作', onclick: (e) => this.sceneMenu(e, ex, p.s) }, '…'),
         meta.title ? h('span', { class: 'ex-orig small', title: 'エージェントが付けた題' }, `元の題: ${sc.title}`) : null),
       h('div', { class: 'ex-nav' },
-        h('button', { class: 'btn small ex-step', title: '前へ（← / PageUp）', 'aria-label': '前へ', disabled: p.s === shown[0] && p.step === 1, onclick: () => this.step(-1) }, uiIcon('left')),
-        h('button', { class: 'btn small ex-step', title: '次へ（→ / Space / PageDown）', 'aria-label': '次へ', disabled: p.s === shown[shown.length - 1] && p.step === sc.steps, onclick: () => this.step(1) }, uiIcon('right')),
+        (this.prevBtn = h('button', { class: 'btn small ex-step', title: '前へ（← / PageUp）', 'aria-label': '前へ', disabled: p.s === shown[0] && p.step === 1, onclick: () => this.step(-1) }, uiIcon('left'))),
+        (this.nextBtn = h('button', { class: 'btn small ex-step', title: '次へ（→ / Space / PageDown）', 'aria-label': '次へ', disabled: p.s === shown[shown.length - 1] && p.step === sc.steps, onclick: () => this.step(1) }, uiIcon('right'))),
+        // 手順と場面を自動で送る。送る先が無ければ出さない
+        (this.playBtn = shown.length > 1 || sc.steps > 1 ? h('button', { class: 'btn small ex-play', onclick: () => this.togglePlay() }) : null),
         (this.badgeEl = h('span', { class: 'ex-badge', hidden: true })),
-        h('button', { class: 'btn small', title: '全体が入る大きさにする（f）', onclick: () => this.fit() }, '全体'),
-        this.visibleCallouts(ex, sc, p).length ? h('button', { class: 'btn small ex-co-btn', title: 'この場面がコードに付けた吹き出しへ、順に移る（c）。たたんだ吹き出しは開く。Shift+C ですべて開く・たたむ', onclick: () => this.nextCallout() }, `吹き出し ${this.visibleCallouts(ex, sc, p).length}`) : null,
+        sc.page ? null : h('button', { class: 'btn small', title: '全体が入る大きさにする（f）', onclick: () => this.fit() }, '全体'),
+        // 手順で吹き出しが増える場面もあるので、0 のときも作っておいて隠す
+        (this.coBtn = h('button', { class: 'btn small ex-co-btn', title: 'この場面がコードに付けた吹き出しへ、順に移る（c）。たたんだ吹き出しは開く。Shift+C ですべて開く・たたむ', onclick: () => this.nextCallout() })),
         h('button', { class: 'btn small', title: '線・箱・吹き出しの見分け方', 'aria-pressed': this.app.exLegendOn ? 'true' : 'false', onclick: () => { this.app.exLegendOn = !this.app.exLegendOn; this.render(side); } }, '見方'),
         this.app.solo ? null : (this.app.codeBtn = h('button', { class: 'btn small', title: 'コードの欄を出す・しまう', 'aria-pressed': this.app.codeShown ? 'true' : 'false', onclick: () => this.app.toggleCode(!this.app.codeShown) }, 'コード'))));
     // 人が「意図と違う」と付けた場面は、そのことを上に出す（エージェントが直すまで）
@@ -299,9 +303,12 @@ ${ex.question}` : ''}` },
         h('div', null, h('b', null, '吹き出しの頭'), ': 主張の状態（確かめた・仮説など）。「✎ 説明」は確かめていない説明'),
         h('div', null, h('b', null, 'コード'), ': 今のファイルから読んだ行。「行ずれ」はエージェントが写した文と今の行が違う'),
         h('div', null, h('b', null, 'draw.io の図'), ': 図そのものは描いたもの。角の ● は図の関数に結んだ部品（押すとコード）、？は結べなかった部品。線の上の札は出力にある呼び出しの確かさ。札の無い線は描いた線'),
+        h('div', null, h('b', null, 'HTML の図'), ': 中の線・印・文はすべて描いたもので、確かめていない。● ？ と主張の札は画面が外から重ねた印（HTML からは変えられない）'),
         h('div', { class: 'dim' }, `この解説: 線 ${c.arrows}（出力にある ${c.grounded}・描いた ${c.drawn}）、箱 ${c.boxes}（図の関数 ${c.boxesOnGraph}）、吹き出し ${c.notes}（主張つき ${c.notesOnClaims}）`),
-        h('div', { class: 'dim' }, '→・Space: 次へ。←: 前へ。f: 全体。箱・コードを押すと下のコードの欄で開く。')));
+        h('div', { class: 'dim' }, '→・Space: 次へ。←: 前へ。p: 再生。f: 全体。箱に乗せると、つながったものが光る。箱・コードを押すと下のコードの欄で開く。')));
     }
+    if (sc.page) this.stage.classList.add('ex-pagestage');
+    this.updateNav();
     el.append(head, judged || '', point || '', text || '', this.stage);
     this.bindPanZoom();
     this.draw(true);
@@ -316,13 +323,109 @@ ${ex.question}` : ''}` },
     }
   }
 
-  go(i, s, step) {
+  // auto: 再生が送ったとき。人が送ったら再生を止める
+  go(i, s, step, auto) {
+    if (!auto) this.stopPlay();
     const p = this.pos();
     const changedScene = p.i !== i || p.s !== s;
     Object.assign(this.app.explainPos, { i, s, step });
     if (changedScene) this.selId = null;
+    // HTML の図は、同じ場面の中で手順だけ進めるなら読み直さない（中の動きや状態を消さない）
+    if (!changedScene && this.pageFrame && this.pageFrame.isConnected) {
+      const p2 = this.pos();
+      const ex = this.explains[p2.i];
+      const sc = ex.scenes[p2.s];
+      this.postPage({ type: 'step', step: p2.step });
+      this.updateNav();
+      this.syncCallouts(ex, sc, p2);
+      this.renderBadge();
+      this.app.writeHash();
+      return;
+    }
     this.app.renderViewEl('explain');
     this.app.writeHash();
+  }
+
+  // 手順の数・送りのボタン・吹き出しの数・再生のボタンを、いまの場所に合わせる
+  updateNav() {
+    const p = this.pos();
+    const ex = this.explains[p.i];
+    if (!ex) return;
+    const sc = ex.scenes[p.s];
+    const shown = this.shownScenes(ex);
+    if (this.countEl) this.countEl.textContent = `手順 ${p.step}/${sc.steps}`;
+    if (this.prevBtn) this.prevBtn.disabled = p.s === shown[0] && p.step === 1;
+    if (this.nextBtn) this.nextBtn.disabled = this.atEnd();
+    if (this.coBtn) {
+      const n = this.visibleCallouts(ex, sc, p).length;
+      this.coBtn.hidden = !n;
+      this.coBtn.textContent = `吹き出し ${n}`;
+    }
+    if (this.playBtn) {
+      const on = !!this.app.exPlay;
+      this.playBtn.textContent = on ? '■ 止める' : '▶ 再生';
+      this.playBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      this.playBtn.title = on ? '再生を止める（p）' : '手順と場面を、少し間をおいて自動で送る（p）。送り・番号を押すと止まる';
+    }
+  }
+
+  // ---- 再生: 手順と場面を自動で送る ----
+
+  atEnd() {
+    const p = this.pos();
+    const ex = this.explains[p.i];
+    if (!ex) return true;
+    const shown = this.shownScenes(ex);
+    return p.s === shown[shown.length - 1] && p.step === ex.scenes[p.s].steps;
+  }
+
+  togglePlay() {
+    if (this.app.exPlay) this.stopPlay();
+    else this.startPlay();
+  }
+
+  startPlay() {
+    const app = this.app;
+    const p = this.pos();
+    const ex = this.explains[p.i];
+    if (!ex) return;
+    const run = { timer: 0 };
+    app.exPlay = run;
+    const wait = () => {
+      const v = app.explainView;
+      const q = v ? v.pos() : null;
+      const sc = q && v.explains[q.i] ? v.explains[q.i].scenes[q.s] : null;
+      return ((sc && sc.seconds) || PLAY_SECONDS) * 1000;
+    };
+    const tick = () => {
+      // 解説が閉じられた・ほかで止めた
+      const v = app.explainView;
+      if (app.exPlay !== run || !v || !app.isShown('explain')) {
+        if (app.exPlay === run) app.exPlay = null;
+        return;
+      }
+      if (v.atEnd()) {
+        v.stopPlay();
+        return;
+      }
+      v.step(1, true);
+      run.timer = setTimeout(tick, wait());
+    };
+    // 終わりにいるなら、初めから流す
+    if (this.atEnd()) {
+      const first = this.shownScenes(ex)[0];
+      this.go(p.i, first, 1, true);
+    }
+    run.timer = setTimeout(tick, wait());
+    (app.explainView || this).updateNav();
+  }
+
+  stopPlay() {
+    const run = this.app.exPlay;
+    if (!run) return;
+    clearTimeout(run.timer);
+    this.app.exPlay = null;
+    (this.app.explainView || this).updateNav();
   }
 
   // ---- コードの吹き出し: 場面（と手順）に合わせて、コードの欄に出す ----
@@ -362,7 +465,7 @@ ${ex.question}` : ''}` },
     this.app.openCodeFor(sel);
   }
 
-  step(dir) {
+  step(dir, auto) {
     const p = this.pos();
     const ex = this.explains[p.i];
     if (!ex) return;
@@ -372,10 +475,10 @@ ${ex.question}` : ''}` },
     const next = shown.find((i) => i > p.s);
     const prev = [...shown].reverse().find((i) => i < p.s);
     if (dir > 0) {
-      if (p.step < sc.steps) this.go(p.i, p.s, p.step + 1);
-      else if (next !== undefined) this.go(p.i, next, 1);
-    } else if (p.step > 1) this.go(p.i, p.s, p.step - 1);
-    else if (prev !== undefined) this.go(p.i, prev, ex.scenes[prev].steps);
+      if (p.step < sc.steps) this.go(p.i, p.s, p.step + 1, auto);
+      else if (next !== undefined) this.go(p.i, next, 1, auto);
+    } else if (p.step > 1) this.go(p.i, p.s, p.step - 1, auto);
+    else if (prev !== undefined) this.go(p.i, prev, ex.scenes[prev].steps, auto);
   }
 
   // ---- 描く ----
@@ -546,6 +649,10 @@ ${ex.question}` : ''}` },
     const p = this.pos();
     const ex = this.explains[p.i];
     const sc = ex.scenes[p.s];
+    if (sc.page) {
+      this.drawPage(sc, p);
+      return;
+    }
     if (sc.figure) {
       this.drawFigure(sc, refit);
       return;
@@ -567,6 +674,7 @@ ${ex.question}` : ''}` },
     const isNew = (it) => sc.steps > 1 && it.step === p.step && p.step > 1;
     const cls = (it, base) => `${base}${it.tone ? ' tone-' + it.tone : ''}${isNew(it) ? ' ex-new' : ''}${this.selId === it.id ? ' selected' : ''}`;
     const clickable = (g, it, fn) => {
+      g.dataset.id = it.id; // 乗せたときに、つながったものを探す
       if (!fn) return g;
       g.classList.add('ex-click');
       g.setAttribute('tabindex', '0');
@@ -695,6 +803,8 @@ ${it.loc.file}:${it.loc.line || ''}` : ''}
       g.appendChild(t);
       layers.note.appendChild(clickable(g, it, it.claimStatus ? () => this.pick({ type: 'claim', id: it.claim }) : null));
     }
+
+    this.bindHover(svg, geo);
 
     // 中身の大きさ（全体を見るとき使う）。線の折れ点・線の文・吹き出しのしっぽも入れる。
     // 手順で出てくるものも含めて決める（手順を進めても図が動かないように）
@@ -838,6 +948,231 @@ ${it.loc.file}:${it.loc.line || ''}` : ''}
     this.renderBadge();
   }
 
+  // 乗せたもの（箱・配列・吹き出し・コード・線）と、線や吹き出しのしっぽでつながったものだけを残し、ほかを薄くする。
+  // つながりは描いた場面の線としっぽから取る（確かさは変えない。描いた線も、つながりとしては同じに見せる）
+  bindHover(svg, geo) {
+    const near = new Map();
+    const link = (a, b) => {
+      if (!a || !b || a === b) return;
+      if (!near.has(a)) near.set(a, new Set());
+      near.get(a).add(b);
+    };
+    for (const ar of geo.arrows) {
+      const id = ar.it.id;
+      const f = splitTarget(ar.it.from).base;
+      const t = splitTarget(ar.it.to).base;
+      for (const [a, b] of [[id, f], [id, t], [f, id], [t, id], [f, t], [t, f]]) link(a, b);
+    }
+    for (const tl of geo.tails) {
+      link(tl.it.id, tl.target);
+      link(tl.target, tl.it.id);
+    }
+    if (!near.size) return;
+    const els = new Map();
+    for (const g of svg.querySelectorAll('[data-id]')) els.set(g.dataset.id, g);
+    const off = () => {
+      svg.classList.remove('ex-hover');
+      for (const g of svg.querySelectorAll('.ex-hl')) g.classList.remove('ex-hl');
+    };
+    const on = (id) => {
+      off();
+      svg.classList.add('ex-hover');
+      for (const x of [id, ...near.get(id)]) {
+        const g = els.get(x);
+        if (g) g.classList.add('ex-hl');
+      }
+    };
+    for (const [id, g] of els) {
+      if (!near.has(id)) continue;
+      g.addEventListener('mouseenter', () => on(id));
+      g.addEventListener('mouseleave', off);
+      g.addEventListener('focus', () => on(id));
+      g.addEventListener('blur', off);
+    }
+  }
+
+  // ---- HTML の図の場面 ----
+  //
+  // HTML は外とつながらない枠（sandbox="allow-scripts" の iframe、srcdoc）で動かす。枠の中は画面と別の場所
+  // （origin が null）なので、画面の中身・保存したもの・サーバーに触れない。中には通信を止める決まり（CSP）を
+  // 足し、画面の決まりで外のページへも移れない。中の HTML は自由に描けるので、図の中の印は信じない。
+  // 確かさの印（● ？ 主張の札）は、枠の外の層に画面が重ねる（中から消したり偽ったりできない）。
+  // 枠の中には小さな手伝いのスクリプトを最初に入れ、data-ref・data-claim の要素の場所、大きさ、エラーを
+  // 知らせてもらい、手順（data-step）を伝える。知らせは、その枠から来たものだけを受け、決まった形だけを読む。
+
+  drawPage(sc, p) {
+    // 画面の明るさ。HTML には <html data-af-theme> で渡す（対応した HTML だけが色を変える）
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const key = `${theme}
+${sc.page.html}`;
+    // 同じ場面を描き直すとき（コードを読み終えた・押した）は、枠を作り直さない（中の動きを消さない）
+    if (this.pageFrame && this.pageFrame.isConnected && this.pageKey === key) {
+      this.placePageMarks();
+      this.renderBadge();
+      return;
+    }
+    this.svg.style.display = 'none';
+    clearEl(this.svg);
+    this.vp = null;
+    this.geo = { rects: new Map(), arrows: [], tails: [] };
+    this.bounds = null;
+    this.pageKey = key;
+    this.pageInfo = { loaded: false, report: null, errors: [], picks: 0 };
+    if (this.pageFrame) this.pageFrame.remove();
+    if (this.pageMarks) this.pageMarks.remove();
+    const frame = document.createElement('iframe');
+    frame.className = 'ex-page';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.setAttribute('title', `${sc.title}（HTML の図）`);
+    frame.srcdoc = pageDocument(sc.page.html, p.step, sc.page.steps, theme);
+    this.pageFrame = frame;
+    this.pageMarks = h('div', { class: 'ex-pagemarks' });
+    listenPages();
+    PAGE_VIEWS.set(frame, this);
+    this.stage.append(frame, this.pageMarks);
+    const boxes = sc.items.filter((it) => it.kind === 'box');
+    const notes = sc.items.filter((it) => it.kind === 'note');
+    if (this.figSum) this.figSum.remove();
+    this.figSum = h('div', { class: 'ex-figsum small' },
+      `HTML の図（${sc.page.file}）。中の線・印・文は描いたもので、確かめていない。関数に結んだ要素 ${boxes.filter((it) => it.node).length}/${boxes.length}・主張に結んだ要素 ${notes.filter((it) => it.claimStatus).length}/${notes.length}`);
+    this.stage.appendChild(this.figSum);
+    this.renderBadge();
+  }
+
+  postPage(msg) {
+    const w = this.pageFrame && this.pageFrame.contentWindow;
+    if (w) w.postMessage({ ...msg, af: 1 }, '*');
+  }
+
+  // 枠の中からの知らせ（決まった形だけを読む。数は数に、文字は短く切る）
+  pageMessage(d) {
+    const info = this.pageInfo;
+    if (!info) return;
+    const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    const s = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
+    if (d.type === 'report') {
+      const marks = Array.isArray(d.marks) ? d.marks.slice(0, 500) : [];
+      info.report = {
+        w: n(d.w), h: n(d.h), vw: n(d.vw), vh: n(d.vh),
+        marks: marks.filter((m) => m && typeof m === 'object').map((m) => ({ ref: s(m.ref, 200), claim: s(m.claim, 200), x: n(m.x), y: n(m.y), w: n(m.w), h: n(m.h), off: !!m.off })),
+      };
+      if (d.loaded) info.loaded = true;
+      this.placePageMarks();
+      this.renderBadge();
+    } else if (d.type === 'error') {
+      if (info.errors.length < 10) info.errors.push(s(d.text));
+      this.renderBadge();
+    } else if (d.type === 'pick') {
+      // 押した要素の data-ref・data-claim。この場面が結んだものだけを開く
+      const it = this.pageItem(s(d.ref, 200), s(d.claim, 200));
+      if (it) this.openPageItem(it);
+    } else if (d.type === 'key') {
+      const k = s(d.key, 20);
+      if (['ArrowRight', 'PageDown', ' '].includes(k)) this.step(1);
+      else if (['ArrowLeft', 'PageUp'].includes(k)) this.step(-1);
+      else if (k === 'p') this.togglePlay();
+    }
+  }
+
+  pageItem(ref, claim) {
+    const sc = this.curScene();
+    if (!sc || !sc.page) return null;
+    if (ref) return sc.items.find((it) => it.kind === 'box' && it.key === ref) || null;
+    if (claim) return sc.items.find((it) => it.kind === 'note' && it.key === claim) || null;
+    return null;
+  }
+
+  curScene() {
+    const p = this.pos();
+    const ex = this.explains[p.i];
+    return ex ? ex.scenes[p.s] : null;
+  }
+
+  openPageItem(it) {
+    if (it.kind === 'box') {
+      if (it.node) this.pick({ type: 'node', id: it.node });
+      if (it.loc && it.loc.file) this.openCode({ type: 'loc', file: it.loc.file, line: it.loc.line || 1 });
+    } else if (it.kind === 'note' && it.claimStatus) this.pick({ type: 'claim', id: it.claim });
+  }
+
+  // 確かさの印を、枠の外の層に重ねる。場所は枠の中の知らせ（要素の四角）から取る
+  placePageMarks() {
+    const layer = this.pageMarks;
+    const rep = this.pageInfo && this.pageInfo.report;
+    if (!layer) return;
+    clearEl(layer);
+    if (!rep) return;
+    const fw = this.pageFrame.clientWidth;
+    const fh = this.pageFrame.clientHeight;
+    const seen = new Set();
+    for (const m of rep.marks) {
+      if (m.off || m.w <= 0 || m.h <= 0) continue;
+      // 枠の外に出ている要素には付けない
+      if (m.x + m.w < 0 || m.y + m.h < 0 || m.x > fw || m.y > fh) continue;
+      const clamp = (v, max) => Math.max(2, Math.min(v, max - 2));
+      const pill = (x, y, text, cls, tip, it) => {
+        const b = h('button', { class: `ex-pmark ${cls}`, title: tip, style: { left: `${clamp(x, fw)}px`, top: `${clamp(y, fh)}px` } }, text);
+        if (it) b.addEventListener('click', () => this.openPageItem(it));
+        else b.disabled = true;
+        layer.appendChild(b);
+      };
+      if (m.ref) {
+        const it = this.pageItem(m.ref, '');
+        if (!it) {
+          if (!seen.has(`r:${m.ref}`)) pill(m.x + m.w, m.y, '?', 'ref-bad', `data-ref「${m.ref}」は HTML に直接書かれていない（スクリプトで後から作った要素は結ばない）`, null);
+        } else if (it.node) {
+          const where = it.loc && it.loc.file ? `\n${it.loc.file}:${it.loc.line || ''}` : '';
+          pill(m.x + m.w, m.y, '●', 'on-graph', `図の関数 ${it.key}${where}\n押すとコードと詳細を出す`, it);
+        } else pill(m.x + m.w, m.y, '?', 'ref-bad', `data-ref「${it.key}」を図の関数に結べなかった: ${it.refNote || '図に無い'}`, it.loc && it.loc.file ? it : null);
+        seen.add(`r:${m.ref}`);
+      }
+      if (m.claim) {
+        const it = this.pageItem('', m.claim);
+        const head = it && it.claimStatus ? `${it.claimStatus === 'verified' ? '✓ ' : ''}${CLAIM_STATUS[it.claimStatus] || it.claimStatus} ${it.key}` : `${m.claim} が記録に無い`;
+        // 主張の札は要素の上に出す（小さな要素の文字にかぶせない）
+        pill(m.x + Math.min(m.w / 2, 60), m.y - 10, head, it && it.claimStatus ? `st-${it.claimStatus}` : 'ref-bad', it && it.claimStatus ? `調査の記録の主張 ${it.key}。押すと詳細` : `主張 ${m.claim} が調査の記録に無い`, it && it.claimStatus ? it : null);
+      }
+    }
+  }
+
+  // HTML の図の場面の注意: 結べない data-ref・記録に無い主張・中のエラー・はみ出し・読み終わらない
+  analyzePage(ex, sc, p) {
+    const info = this.pageInfo || { loaded: false, report: null, errors: [] };
+    const rep = info.report;
+    const problems = [];
+    const add = (kind, ids, text) => problems.push({ kind, ids, text });
+    for (const it of sc.items) if (it.kind === 'box' && !it.node) add('input', [it.id], `data-ref「${it.key}」を図の関数に結べない: ${it.refNote || '図に無い'}`);
+    for (const e of info.errors) add('script', [], `HTML の中でエラー: ${e}`);
+    if (!info.loaded) add('input', [], 'HTML の図が読み終わっていない（中のスクリプトが止まっているかもしれない）');
+    if (rep) {
+      if (rep.w > rep.vw + 1 || rep.h > rep.vh + 1) add('overflow', [], `HTML の中身が枠に収まらない（中身 横 ${Math.round(rep.w)}px・縦 ${Math.round(rep.h)}px、枠 横 ${Math.round(rep.vw)}px・縦 ${Math.round(rep.vh)}px）。枠の大きさに合わせて描くか、場面を分ける`);
+      const late = [...new Set(rep.marks.filter((m) => m.ref && !this.pageItem(m.ref, '')).map((m) => m.ref))];
+      for (const r of late) add('input', [], `data-ref「${r}」は HTML に直接書かれていない（スクリプトで後から作った要素は結ばない）`);
+    }
+    for (const t of ex.problems.filter((x) => x.startsWith(`${sc.title}: `))) add('input', [], t.slice(sc.title.length + 2));
+    const co = this.calloutReport(ex, sc, p);
+    problems.push(...co.problems);
+    const st = this.stage && this.stage.getBoundingClientRect();
+    return {
+      explain: ex.title || ex.name,
+      file: ex.name,
+      scene: p.s + 1,
+      sceneId: sc.id,
+      title: sc.title,
+      step: p.step,
+      steps: sc.steps,
+      page: sc.page.file,
+      scale: null,
+      stage: st ? [round2(st.width / U), round2(st.height / U)] : null,
+      bounds: rep ? { at: [0, 0], size: [round2(rep.w / U), round2(rep.h / U)] } : null,
+      items: rep ? rep.marks.filter((m) => !m.off).map((m) => ({ ref: m.ref || null, claim: m.claim || null, grounded: !!(m.ref && (this.pageItem(m.ref, '') || {}).node), at: [round2(m.x / U), round2(m.y / U)], size: [round2(m.w / U), round2(m.h / U)] })) : [],
+      arrows: [],
+      callouts: co.list,
+      problems,
+    };
+  }
+
   renderBadge() {
     const el = this.badgeEl;
     if (!el) return;
@@ -853,6 +1188,7 @@ ${it.loc.file}:${it.loc.line || ''}` : ''}
 
   // 読み込み中のコードが無い
   idle() {
+    if (this.pageFrame && this.pageInfo && !this.pageInfo.loaded) return false;
     return ![...this.sources.values()].includes('loading');
   }
 
@@ -863,6 +1199,7 @@ ${it.loc.file}:${it.loc.line || ''}` : ''}
     const ex = this.explains[p.i];
     if (!ex) return { problems: [], items: [], arrows: [] };
     const sc = ex.scenes[p.s];
+    if (sc.page) return this.analyzePage(ex, sc, p);
     if (sc.figure) return this.analyzeFigure(ex, sc, p);
     const geo = this.geo || this.geometry(sc, p.step);
     const u = (v) => Math.round((v / U) * 100) / 100;
@@ -1302,6 +1639,151 @@ function drawArray(r, it, className, fonts) {
     }
   });
   return g;
+}
+
+// ---- HTML の図: 枠の中に入れる文書 ----
+
+// 枠の中の決まり: 通信・外の読み込みをすべて止める（画像・字体・音は data: と blob: だけ）
+const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'";
+
+// エージェントの HTML の頭に、決まり（CSP）・手順で隠す印・手伝いのスクリプトを足して、枠に渡す文書にする。
+// DOMParser で読むだけなので、ここではエージェントのスクリプトは動かない
+function pageDocument(html, step, steps, theme = 'light') {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  // 画面の明るさ（'dark' | 'light'）。HTML の側で html[data-af-theme="dark"] の色を書けば、暗い画面に合わせられる
+  doc.documentElement.setAttribute('data-af-theme', theme === 'dark' ? 'dark' : 'light');
+  for (const b of doc.querySelectorAll('base')) b.remove();
+  const charset = doc.createElement('meta');
+  charset.setAttribute('charset', 'utf-8');
+  const csp = doc.createElement('meta');
+  csp.setAttribute('http-equiv', 'Content-Security-Policy');
+  csp.setAttribute('content', PAGE_CSP);
+  const style = doc.createElement('style');
+  style.textContent = '[data-af-off]{visibility:hidden!important}';
+  // 手伝いのスクリプトが動くまでのあいだも、まだの手順の要素を出さない（一瞬見えないように）
+  const init = doc.createElement('style');
+  init.id = 'af-init';
+  const s0 = Math.max(1, Math.floor(Number(step) || 1));
+  const later = [];
+  for (let k = s0 + 1; k <= steps; k++) later.push(`[data-step="${k}"]`);
+  init.textContent = later.length ? `${later.join(',')}{visibility:hidden!important}` : '';
+  const helper = doc.createElement('script');
+  helper.textContent = `(${pageHelper.toString()})(${s0});`;
+  doc.head.prepend(charset, csp, style, init, helper);
+  return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+}
+
+// 枠の中で動く手伝い（画面の外の変数は使わない。toString() で枠に入れる）。
+//   - 手順: data-step が今の手順より後の要素を隠す。今の手順で出た要素には data-af-new を付ける。
+//     <html data-af-step="2"> と、af-step のイベント（detail.step）で、HTML の側も手順に合わせて動ける
+//   - 知らせる: data-ref・data-claim の要素の四角、中身の大きさ、読み終わり、エラー、押した要素、送りのキー
+function pageHelper(step) {
+  var send = function (m) {
+    m.af = 1;
+    try {
+      parent.postMessage(m, '*');
+    } catch (e) {
+      /* 送れない */
+    }
+  };
+  var loaded = false;
+  var timer = 0;
+  function report() {
+    if (timer) return;
+    timer = setTimeout(function () {
+      timer = 0;
+      var marks = [];
+      var els = document.querySelectorAll('[data-ref],[data-claim]');
+      for (var i = 0; i < els.length && i < 500; i++) {
+        var el = els[i];
+        var r = el.getBoundingClientRect();
+        marks.push({ ref: el.getAttribute('data-ref') || '', claim: el.getAttribute('data-claim') || '', x: r.left, y: r.top, w: r.width, h: r.height, off: !!el.closest('[data-af-off]') });
+      }
+      var d = document.documentElement;
+      var b = document.body;
+      send({ type: 'report', loaded: loaded, w: Math.max(d.scrollWidth, b ? b.scrollWidth : 0), h: Math.max(d.scrollHeight, b ? b.scrollHeight : 0), vw: window.innerWidth, vh: window.innerHeight, marks: marks });
+    }, 60);
+  }
+  function apply() {
+    document.documentElement.setAttribute('data-af-step', String(step));
+    var els = document.querySelectorAll('[data-step]');
+    for (var i = 0; i < els.length; i++) {
+      var n = Number(els[i].getAttribute('data-step')) || 1;
+      if (n > step) els[i].setAttribute('data-af-off', '');
+      else els[i].removeAttribute('data-af-off');
+      if (n === step && step > 1) els[i].setAttribute('data-af-new', '');
+      else els[i].removeAttribute('data-af-new');
+    }
+    var init = document.getElementById('af-init');
+    if (init) init.remove();
+    try {
+      window.dispatchEvent(new CustomEvent('af-step', { detail: { step: step } }));
+    } catch (e) {
+      send({ type: 'error', text: 'af-step: ' + String((e && e.message) || e) });
+    }
+  }
+  window.addEventListener('message', function (e) {
+    if (e.source !== parent) return;
+    var d = e.data;
+    if (!d || d.af !== 1) return;
+    if (d.type === 'step' && typeof d.step === 'number') {
+      step = d.step;
+      apply();
+      report();
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-ref],[data-claim]') : null;
+    if (el) send({ type: 'pick', ref: el.getAttribute('data-ref') || '', claim: el.getAttribute('data-claim') || '' });
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' ', 'p'].indexOf(e.key) >= 0) {
+      e.preventDefault();
+      send({ type: 'key', key: e.key });
+    }
+  });
+  window.addEventListener('error', function (e) {
+    send({ type: 'error', text: String(e.message || 'エラー') });
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    send({ type: 'error', text: 'Promise: ' + String((e.reason && e.reason.message) || e.reason) });
+  });
+  window.addEventListener('scroll', report, true);
+  window.addEventListener('resize', report);
+  document.addEventListener('DOMContentLoaded', function () {
+    apply();
+    report();
+    if (window.ResizeObserver) new ResizeObserver(report).observe(document.documentElement);
+    if (window.MutationObserver) new MutationObserver(report).observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+  });
+  window.addEventListener('load', function () {
+    loaded = true;
+    report();
+    setTimeout(report, 400);
+  });
+}
+
+// 枠からの知らせを受ける（画面に 1 つだけ）。送り主がその枠であるものだけを、その枠の解説に渡す
+const PAGE_VIEWS = new Map(); // iframe → ExplainView
+let pagesListening = false;
+function listenPages() {
+  if (pagesListening) return;
+  pagesListening = true;
+  window.addEventListener('message', (e) => {
+    for (const [frame, view] of PAGE_VIEWS) {
+      if (!frame.isConnected) {
+        PAGE_VIEWS.delete(frame);
+        continue;
+      }
+      if (!e.source || e.source !== frame.contentWindow) continue;
+      const d = e.data;
+      if (d && typeof d === 'object' && d.af === 1 && typeof d.type === 'string') view.pageMessage(d);
+      return;
+    }
+  });
 }
 
 // ---- draw.io の図を安全に出す ----

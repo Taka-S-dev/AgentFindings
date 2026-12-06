@@ -411,7 +411,7 @@ export function startServer(dir, opts = {}) {
       }, 250);
       return;
     }
-    if (!rel || /\.(json|mmd|mermaid|svg)$/i.test(rel)) changed(rel);
+    if (!rel || /\.(json|mmd|mermaid|svg|html?)$/i.test(rel)) changed(rel);
   });
   const ping = setInterval(() => {
     for (const c of clients) c.write(': ping\n\n');

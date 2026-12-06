@@ -197,7 +197,7 @@ export async function shootExplain(dir, opts = {}) {
         const file = join(outDir, name);
         writeFileSync(file, Buffer.from(shot.data, 'base64'));
         shots.push({ ...rep, image: file });
-        log(`${name}: ${rep.problems.length ? `注意 ${rep.problems.length}` : '注意なし'}（${rep.scale ?? '?'} 倍）`);
+        log(`${name}: ${rep.problems.length ? `注意 ${rep.problems.length}` : '注意なし'}${rep.page ? '（HTML の図）' : `（${rep.scale ?? '?'} 倍）`}`);
         for (const p of rep.problems.slice(0, 8)) log(`  - ${p.text}`);
         if (rep.problems.length > 8) log(`  - ほか ${rep.problems.length - 8} 件（layout.json）`);
       }

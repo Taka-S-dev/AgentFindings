@@ -188,9 +188,9 @@ test('場面を隠す・名前を変える・意図と違うと付ける。エ�
     await page.ev(`[...document.querySelectorAll('.ex-pill')].find((b) => b.textContent === '6').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 })), 1`);
     await page.ev(`[...document.querySelectorAll('.ex-menu button')].find((b) => b.textContent.startsWith('意図と違う')).click(), 1`);
     await page.ev(`(() => { const box = document.querySelector('.ex-judge'); box.querySelector('textarea').value = '表を先に見せたい'; box.querySelector('input[type=checkbox]').checked = true; [...box.querySelectorAll('button')].find((b) => b.textContent === '付ける').click(); return 1; })()`);
-    assert.equal(await page.ev(pills), '1,2,3,4,5', '隠した場面は番号から外れる');
+    assert.equal(await page.ev(pills), '1,2,3,4,5,7', '隠した場面は番号から外れる');
     assert.match(await page.ev(`document.querySelector('.ex-hidden-n').textContent`), /隠した 1/);
-    assert.deepEqual(JSON.parse(await page.ev('JSON.stringify(agentfindings.explainView.pos())')).s, 4, '隠した場面から近くの場面へ移る');
+    assert.deepEqual(JSON.parse(await page.ev('JSON.stringify(agentfindings.explainView.pos())')).s, 6, '隠した場面から近くの（次の）場面へ移る');
     assert.ok(await until(async () => reviewFile()['explain.json#branch']?.hidden), '人の判断のファイルに残る');
     const b = reviewFile()['explain.json#branch'];
     assert.equal(b.verdict, 'wrong');
@@ -207,7 +207,7 @@ test('場面を隠す・名前を変える・意図と違うと付ける。エ�
     // 隠した場面を戻す → 番号に戻り、「意図と違う」は残る
     await page.ev(`document.querySelector('.ex-hidden-n').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100, clientY: 100 })), 1`);
     await page.ev(`document.querySelector('.ex-menu button').click(), 1`);
-    assert.equal(await page.ev(pills), '1,2,3,4,5,6');
+    assert.equal(await page.ev(pills), '1,2,3,4,5,6,7');
     assert.ok(await until(async () => !reviewFile()['explain.json#branch']?.hidden && reviewFile()['explain.json#branch']?.verdict === 'wrong'));
 
     // 読み直しても残る。場面の上に「意図と違う」が出る
