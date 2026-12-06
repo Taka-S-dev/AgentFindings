@@ -43,6 +43,7 @@ export const DEFAULT_KEYS = {
   'Shift+Alt+H': 'showCallHierarchy',
   'Mod+K Mod+H': 'toggleWordHighlight',
   'Mod+K Mod+Shift+H': 'manageHighlights',
+  'Mod+K Mod+V': 'toggleColumnRuler',
   F8: 'nextHighlight',
   'Shift+F8': 'prevHighlight',
   'Ctrl+;': 'flash',
@@ -281,6 +282,9 @@ export function registerDefaultCommands(r) {
   c.register('toggleWordHighlight', () => r.toggleWordHighlight());
   c.register('clearWordHighlights', () => r.wordHighlights.clear());
   c.register('manageHighlights', () => r.manageHighlights());
+  // A vertical line kept at the indent level of the cursor (to follow nested branches), or removed
+  c.register('toggleColumnRuler', () => r.toggleColumnRuler());
+  c.register('clearColumnRulers', () => r.columnRulers.clear());
   c.register('nextHighlight', () => r.nextHighlight(null, 1));
   c.register('prevHighlight', () => r.nextHighlight(null, -1));
   c.register('goBack', () => r.goBack());

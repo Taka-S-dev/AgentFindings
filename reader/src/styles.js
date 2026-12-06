@@ -99,6 +99,8 @@ export const READER_CSS = `
 .cr-code { position: relative; flex: none; padding: 0 48px 0 6px; }
 .cr-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--cr-guide); pointer-events: none; }
 .cr-guide.cr-guide-active { background: var(--cr-guide-active); }
+/* Column rulers: a colored line kept at an indent level */
+.cr-ruler { --cr-pin-c: var(--cr-pin-0); position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -3px; background: var(--cr-pin-c); opacity: 0.55; pointer-events: none; }
 .cr-sel { background: var(--cr-selection); }
 .cr-root:not(.cr-focused) .cr-sel { background: var(--cr-selection-inactive); }
 .cr-sel-eol { display: inline-block; width: 0.6ch; height: var(--cr-line-height); vertical-align: top; background: var(--cr-selection); }

@@ -33,6 +33,10 @@ export class ContextMenu {
       items.push({ label: r.t(pinned ? 'unpinHighlight' : 'pinHighlight', target.length > 24 ? `${target.slice(0, 24)}…` : target), command: 'toggleWordHighlight', group: 'highlight' });
     }
     items.push({ label: r.t('manageHighlights'), command: 'manageHighlights', group: 'highlight' });
+    // A vertical line at the indent level here (0 = the left edge, 1 = one indent, ...)
+    const level = r.rulerLevelAt();
+    items.push({ label: r.t(r.columnRulers.has(level) ? 'removeRuler' : 'addRuler', level), command: 'toggleColumnRuler', group: 'highlight' });
+    if (r.columnRulers.size) items.push({ label: r.t('clearRulers', r.columnRulers.size), command: 'clearColumnRulers', group: 'highlight' });
     if (r.wordHighlights.size) items.push({ label: r.t('clearHighlights', r.wordHighlights.size), command: 'clearWordHighlights', group: 'highlight' });
     items.push({ separator: true });
     items.push({ label: r.t('copy'), command: 'copy', group: 'clipboard', enabled: true });

@@ -411,3 +411,20 @@ test('WordHighlights: colors in order, reuse a freed color, toggle, replace, and
   const many = new WordHighlights(Array.from({ length: HIGHLIGHT_COLORS + 2 }, (_, i) => ({ text: 'w' + i })));
   assert.ok(many.items.every((x) => x.color >= 0 && x.color < HIGHLIGHT_COLORS), 'colors repeat after the last one');
 });
+
+test('ColumnRulers: toggle a level with the next free color, keep them sorted, replace and clear', async () => {
+  const { ColumnRulers } = await import('../src/highlights.js');
+  const r = new ColumnRulers([{ level: 3, color: 2 }, { level: -1 }, { level: 3 }, { level: 1.5 }]);
+  assert.deepEqual(r.items, [{ level: 3, color: 2 }], 'bad and repeated levels are dropped');
+  let n = 0;
+  r.on('change', () => n++);
+  assert.equal(r.toggle(1), true);
+  assert.deepEqual(r.items.map((x) => [x.level, x.color]), [[1, 0], [3, 2]], 'sorted by level, the first free color');
+  assert.equal(r.toggle(3), false, 'toggling a level that has a line removes it');
+  assert.equal(r.toggle(99), false, 'out of range');
+  r.set([{ level: 2 }]);
+  assert.deepEqual(r.items, [{ level: 2, color: 0 }]);
+  r.clear();
+  assert.equal(r.size, 0);
+  assert.equal(n, 4);
+});

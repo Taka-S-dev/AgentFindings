@@ -88,3 +88,67 @@ function norm(it, list) {
   }
   return { text: String(it.text), color, whole: it.whole !== false && /^\w+$/.test(String(it.text)) };
 }
+
+// Column rulers: vertical lines kept at chosen indent levels (tab stops), to follow which block a
+// line belongs to in deeply nested code. Readers given the same list share it.
+//
+//   const rulers = new ColumnRulers(saved);   // [{ level, color }]
+//   new CodeReader(host, { columnRulers: rulers });
+export class ColumnRulers {
+  constructor(items = []) {
+    this.events = new Emitter((e) => console.error(e));
+    this.list = [];
+    this.set(items, true);
+  }
+
+  on(type, fn) {
+    return this.events.on(type, fn);
+  }
+
+  get items() {
+    return this.list.map((x) => ({ ...x }));
+  }
+
+  get size() {
+    return this.list.length;
+  }
+
+  has(level) {
+    return this.list.some((x) => x.level === level);
+  }
+
+  // Add a ruler at the level, or remove it if there is one. Returns true when it is now there
+  toggle(level) {
+    if (!Number.isInteger(level) || level < 0 || level > 64) return false;
+    if (this.has(level)) {
+      this.list = this.list.filter((x) => x.level !== level);
+      this.events.emit('change', {});
+      return false;
+    }
+    const used = new Set(this.list.map((x) => x.color));
+    let color = 0;
+    while (used.has(color) && color < HIGHLIGHT_COLORS) color++;
+    this.list.push({ level, color: color % HIGHLIGHT_COLORS });
+    this.list.sort((a, b) => a.level - b.level);
+    this.events.emit('change', {});
+    return true;
+  }
+
+  set(items, quiet) {
+    const next = [];
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || !Number.isInteger(it.level) || it.level < 0 || it.level > 64 || next.some((x) => x.level === it.level)) continue;
+      next.push({ level: it.level, color: Number.isInteger(it.color) && it.color >= 0 ? it.color % HIGHLIGHT_COLORS : next.length % HIGHLIGHT_COLORS });
+    }
+    next.sort((a, b) => a.level - b.level);
+    if (JSON.stringify(next) === JSON.stringify(this.list)) return;
+    this.list = next;
+    if (!quiet) this.events.emit('change', {});
+  }
+
+  clear() {
+    if (!this.list.length) return;
+    this.list = [];
+    this.events.emit('change', {});
+  }
+}

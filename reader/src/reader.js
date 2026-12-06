@@ -26,7 +26,7 @@ import { PeekWidget } from './peek.js';
 import { ScrollBar } from './scrollbar.js';
 import { FlashJump } from './flash.js';
 import { DEFAULT_KEYS, VIM_KEYS, registerDefaultCommands } from './commands.js';
-import { WordHighlights, HIGHLIGHT_COLORS } from './highlights.js';
+import { WordHighlights, ColumnRulers, HIGHLIGHT_COLORS } from './highlights.js';
 
 const DEFAULTS = {
   theme: 'dark',
@@ -57,6 +57,8 @@ const DEFAULTS = {
   // Pinned word highlights (a WordHighlights). Readers given the same one share the colored words;
   // a peek panel uses its reader's. Without one, the reader keeps its own
   wordHighlights: null,
+  // Vertical lines kept at chosen indent levels (a ColumnRulers), shared like wordHighlights
+  columnRulers: null,
 };
 
 let readerSeq = 0;
@@ -127,6 +129,8 @@ export class CodeReader {
     if (this._resizeObs) this._resizeObs.observe(this.root);
     this.wordHighlights = this.options.wordHighlights || (this.parent && this.parent.wordHighlights) || new WordHighlights();
     this.disposables.push(this.wordHighlights.on('change', () => this._updatePins()));
+    this.columnRulers = this.options.columnRulers || (this.parent && this.parent.columnRulers) || new ColumnRulers();
+    this.disposables.push(this.columnRulers.on('change', () => this._bump()));
     if (options.text != null) this.setDocument(options.text, { uri: options.uri, language: options.language });
     else this._renderEmpty();
   }
@@ -1165,6 +1169,7 @@ export class CodeReader {
     // code
     const code = el('div', { class: 'cr-code' });
     if (this.options.indentGuides && !sticky) this._addGuides(code, line);
+    if (!sticky) this._addRulers(code);
     this._appendSegments(code, line, text, sticky);
     if (this.collapsed.has(line)) {
       const f = this.collapsed.get(line);
@@ -1202,6 +1207,37 @@ export class CodeReader {
       if (ag && line > ag.from && line < ag.to && k * ts === ag.col) g.classList.add('cr-guide-active');
       code.appendChild(g);
     }
+  }
+
+  // Column rulers: drawn on every line (also shorter ones), so each is one unbroken line from top to bottom
+  _addRulers(code) {
+    const list = this.columnRulers ? this.columnRulers.list : [];
+    if (!list.length) return;
+    const ts = this.options.tabSize;
+    for (const r of list) {
+      const g = el('span', { class: `cr-ruler cr-pin-${r.color}` });
+      g.style.left = `calc(6px + ${r.level * ts}ch)`;
+      code.appendChild(g);
+    }
+  }
+
+  // The indent level (tab stop) for a ruler at the cursor: inside the leading whitespace, the stop at the
+  // cursor; on the text, the line's own indent (so anywhere on an `if (...)` line gives that if's column)
+  rulerLevelAt(pos = this.sel.head) {
+    if (!this.doc) return 0;
+    const ts = this.options.tabSize;
+    const text = this.doc.getLine(pos.line);
+    const lead = /^[ \t]*/.exec(text)[0].length;
+    const visual = (n) => {
+      let col = 0;
+      for (const c of text.slice(0, n)) col += c === '\t' ? ts - (col % ts) : 1;
+      return col;
+    };
+    return Math.floor(visual(Math.min(pos.ch, lead)) / ts);
+  }
+
+  toggleColumnRuler(level = this.rulerLevelAt()) {
+    return this.columnRulers.toggle(level);
   }
 
   // Split the line into spans at token, mark and bracket boundaries

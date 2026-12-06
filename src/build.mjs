@@ -162,7 +162,7 @@ export function bundleScript() {
     parts.push(`// ---- ${rel} ----\n${kept.join('\n')}`);
   }
   // コードを読む部品（reader/）を先に置く。画面の側は CodeReader などの名前で使う
-  const reader = `${bundleReader()}const { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA, fuzzyFilter, fuzzyMatch, parseFileLine, WordHighlights, symbolIcon } = CodeReaderLib;\n`;
+  const reader = `${bundleReader()}const { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA, fuzzyFilter, fuzzyMatch, parseFileLine, WordHighlights, ColumnRulers, symbolIcon } = CodeReaderLib;\n`;
   const js = `(function () {\n'use strict';\n${reader}${parts.join('\n')}\nboot();\n})();\n`;
   return js.replace(/<\/(script)/gi, '<\\/$1');
 }

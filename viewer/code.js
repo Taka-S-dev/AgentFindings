@@ -12,7 +12,7 @@ import { h, sv, clearEl, toast, uiIcon } from './dom.js';
 import { CLAIM_STATUS } from '../core/investigation.js';
 import { claimLabel } from './views.js';
 import { richText } from './explain.js';
-import { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA, WordHighlights } from '../reader/src/index.js';
+import { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA, WordHighlights, ColumnRulers } from '../reader/src/index.js';
 
 // 色で固定した単語。画面のすべてのコードの欄（ピーク・固定したコード・探す欄のプレビューも）で 1 つを共有し、
 // 覚えておく。別の窓で変えたら、こちらにも映す
@@ -36,6 +36,29 @@ export function wordHighlightsFor(app) {
   });
   app.wordHighlights = words;
   return words;
+}
+
+// 字下げの段に引いた縦線。色の固定と同じく、すべてのコードの欄で共有して覚える
+const RULERS_KEY = 'agentfindings.rulers';
+export function columnRulersFor(app) {
+  if (app.columnRulers) return app.columnRulers;
+  const load = () => {
+    try {
+      return JSON.parse(localStorage.getItem(RULERS_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  };
+  const rulers = new ColumnRulers(load());
+  rulers.on('change', () => {
+    const v = JSON.stringify(rulers.items);
+    if (localStorage.getItem(RULERS_KEY) !== v) localStorage.setItem(RULERS_KEY, v);
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === RULERS_KEY) rulers.set(load());
+  });
+  app.columnRulers = rulers;
+  return rulers;
 }
 
 const CONF_SHORT = { high: 'high', medium: 'medium', low: 'low' };
@@ -140,6 +163,7 @@ export class CodeView {
       navigateOnClick: 'mod',
       ariaLabel: 'コード',
       wordHighlights: wordHighlightsFor(this.app),
+      columnRulers: columnRulersFor(this.app),
       // Vim の操作（hjkl・gg・/・s で一気に飛ぶ など）。既定で有効、帯のボタンで切り替え
       keymap: localStorage.getItem('agentfindings.keymap') || 'vim',
       fontSize: codeFontSize(),

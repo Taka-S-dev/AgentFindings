@@ -317,6 +317,28 @@ export async function run(outDir) {
       return { n, inPeek };
     })()`);
     check('a right-click inside a peek opens one menu, the one of the peek', menus.n === 1 && menus.inPeek, JSON.stringify(menus));
+
+    // Column rulers (Ctrl+K Ctrl+V): a line at the indent level of the cursor, on every drawn line
+    const ruler = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      const ts = r.options.tabSize;
+      let line = 1;
+      for (let l = 1; l <= r.doc.lineCount; l++) if (r.doc.indentOf(l, ts) >= ts) { line = l; break; }
+      const lead = r.doc.getLine(line).length - r.doc.getLine(line).trimStart().length;
+      const want = Math.floor(r.doc.indentOf(line, ts) / ts);
+      // Cursor on the line's text: the line's own indent level
+      r.setSelection({ line, ch: lead + 1 });
+      const level = r.rulerLevelAt();
+      r.runCommand('toggleColumnRuler');
+      await wait(150);
+      const rows = document.querySelectorAll('.cr-root:not(.cr-peek *) .cr-lines .cr-line').length;
+      const lines = document.querySelectorAll('.cr-lines .cr-ruler').length;
+      r.runCommand('toggleColumnRuler');
+      await wait(150);
+      return { level, want, rows, lines, after: document.querySelectorAll('.cr-ruler').length };
+    })()`);
+    check('Ctrl+K Ctrl+V draws a vertical line at the indent level of the line on every drawn line, and removes it again', ruler.level === ruler.want && ruler.want >= 1 && ruler.lines >= ruler.rows && ruler.rows > 5 && ruler.after === 0, JSON.stringify(ruler));
     await evaluate('window.reader.setKeymap("default")');
 
     // Occurrences of the word at the cursor
