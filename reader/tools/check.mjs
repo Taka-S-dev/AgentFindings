@@ -318,6 +318,34 @@ export async function run(outDir) {
     })()`);
     check('a right-click inside a peek opens one menu, the one of the peek', menus.n === 1 && menus.inPeek, JSON.stringify(menus));
 
+    // The right-click menu: items by group with a line between groups, host items placed by group,
+    // and what does not depend on the place in a submenu opened with ArrowRight and left with ArrowLeft
+    const grouped = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      const off = r.on('contextMenu', (ev) => ev.items.push({ label: 'HOST', group: 'navigation', run: () => {} }));
+      r.setSelection({ line: 5, ch: 0 });
+      r.runCommand('contextMenu');
+      await wait(150);
+      const box = document.querySelector('.cr-menu');
+      const parts = [...box.children].map((c) => (c.tagName === 'HR' ? '|' : c.querySelector('span').textContent));
+      const more = [...box.querySelectorAll('button')].find((b) => b.getAttribute('aria-haspopup'));
+      more.focus();
+      more.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await wait(100);
+      const sub = document.querySelector('.cr-submenu');
+      const subItems = sub ? [...sub.querySelectorAll('button')].length : 0;
+      const inSub = !!(sub && sub.contains(document.activeElement));
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await wait(100);
+      const back = !document.querySelector('.cr-submenu') && document.activeElement === more;
+      const inLayer = !r.root.contains(box);
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      off.dispose();
+      return { parts, last: parts[parts.length - 1], hostIdx: parts.indexOf('HOST'), firstSep: parts.indexOf('|'), subItems, inSub, back, inLayer };
+    })()`);
+    check('the right-click menu is grouped with lines, host items go to their group, and the submenu opens and closes with the arrow keys', grouped.hostIdx >= 0 && grouped.hostIdx < grouped.firstSep && grouped.subItems >= 5 && grouped.inSub && grouped.back && grouped.inLayer, JSON.stringify(grouped));
+
     // Column rulers (Ctrl+K Ctrl+V): a line at the indent level of the cursor, on every drawn line
     const ruler = await evaluate(`(async () => {
       const r = window.reader;

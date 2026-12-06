@@ -195,7 +195,8 @@ export class CodeView {
       this.app.openCalls({ name: ev.word, file: ev.uri, line: onHeader ? fn.start : 0 });
     });
     r.on('contextMenu', (ev) => {
-      if (this.live && ev.word) ev.items.splice(3, 0, { label: `「${ev.word}」をすべてのファイルから探す`, run: () => this.app.openSearch(ev.word) });
+      // 言葉について調べる操作のまとまりに入れる（並びはメニューがまとまりの順に並べる）
+      if (this.live && ev.word) ev.items.push({ label: `「${ev.word}」をすべてのファイルから探す`, group: 'navigation', run: () => this.app.openSearch(ev.word) });
       this.app.pinMenuItems(ev, r);
     });
     r.on('decorationClick', (ev) => {

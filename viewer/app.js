@@ -412,7 +412,8 @@ export class App {
     if (!this.config.live || !reader || !reader.uri) return;
     const fn = [...(reader.scopesAt(ev.pos.line) || [])].reverse().find((s) => s.kind === 'function');
     const at = { uri: reader.uri, line: ev.pos.line, ch: 0, name: fn ? fn.name : '' };
-    ev.items.push({ separator: true }, { label: 'この場所を横に固定', run: () => this.pinCode(at, 'side') }, { label: 'この場所を別窓に固定', run: () => this.pinCode(at, 'window') });
+    // 押した場所をほかで開く操作のまとまり（言葉について調べる操作のすぐ下）
+    ev.items.push({ label: 'この場所を横に固定', group: 'open', run: () => this.pinCode(at, 'side') }, { label: 'この場所を別窓に固定', group: 'open', run: () => this.pinCode(at, 'window') });
   }
 
   // 固定の欄を置く所: もう固定した欄があればその隣のタブ。無ければ、コードの欄と同時に見える所

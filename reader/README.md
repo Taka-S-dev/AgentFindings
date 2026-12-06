@@ -43,7 +43,7 @@
 | パンくず | パスと、いる関数・型。押すとそこへ | VS Code |
 | スクロールバー | 探した結果・同じ名前・カーソル・飾りの印。押すとそこへ | Monaco |
 | 行の範囲を選ぶ | 行番号を押す・Shift+押す・ドラッグ | GitHub |
-| 右クリックのメニュー | 組み込む側が項目を足せる | — |
+| 右クリックのメニュー | まとまり（`group`）の順に並べ、まとまりの間に線を引く: 言葉について調べる（navigation）・ほかで開く（open）・色の固定（highlight）・縦線（ruler）・コピー（clipboard）・その他（other）・押した所によらない操作のサブメニュー「移動・表示」（more）。組み込む側は `group` を付けて足すだけ。サブメニューは `submenu`（乗せる・→・Enter で開き、←・Esc で戻る）。メニューはページのいちばん外側に置くので、低い欄でも切れない | VS Code |
 | vim の割り当て | `j k h l w b 0 $ gg G Ctrl+D/U Ctrl+B / n N * # % K gd gr Ctrl+O/I zc zo zM zR s`。`reader.setKeymap('vim' \| 'default')` で切り替え （Ctrl+F は vim の 1 画面送りにせず「探す」のまま） | Vim |
 | 一気に飛ぶ | `s`（vim）/ `Ctrl+;`。打った文字の、画面に見えている一致すべてに 1 文字の札。札を打つと飛ぶ。札は「次に打つかもしれない文字」を使わない。1 つに絞れたらすぐ飛ぶ。周りを暗くする | flash.nvim / leap / EasyMotion |
 | 大きなファイル | 見えている行だけを描く。3 万行でも開くのは一瞬、構造の解析は裏で少しずつ | Monaco / CodeMirror |
@@ -117,7 +117,7 @@ await reader.open('src/main.c', { line: 120 });
 | `dblclick` | `pos, word` |
 | `gutterClick` ★ | `line, decorations` |
 | `decorationClick` ★ | `decoration, item, line` |
-| `contextMenu` ★ | `pos, word, items`（`items` に足すとメニューに出る） |
+| `contextMenu` ★ | `pos, word, items`（`items` に `{ label, group, run }` を足すと、そのまとまりに出る） |
 | `hover` ★ | `pos, word, token, decorations, contents, actions, modifier, signal`（`contents` / `actions` に足すとカードに出る） |
 | `hoverShow` / `hoverHide` | |
 | `definition` ★ / `references` ★ | `pos, word, locations`（止めて自分で扱える） |

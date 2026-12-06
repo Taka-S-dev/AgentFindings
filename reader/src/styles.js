@@ -206,7 +206,10 @@ export const READER_CSS = `
 .cr-menu button:focus { background: var(--cr-accent); color: #fff; outline: none; }
 .cr-menu button:disabled { opacity: 0.45; cursor: default; background: none; color: inherit; }
 .cr-menu .cr-key { color: inherit; opacity: 0.65; font-size: 12px; }
+.cr-menu-layer { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1000; }
 .cr-menu hr { border: 0; border-top: 1px solid var(--cr-widget-border); margin: 4px 0; }
+.cr-menu button.cr-sub-open:not(:focus) { background: var(--cr-hover-row); }
+.cr-menu .cr-sub-arrow { opacity: 0.7; }
 
 .cr-message { padding: 3px 10px; font-size: 12px; border-color: var(--cr-accent); white-space: nowrap; }
 
