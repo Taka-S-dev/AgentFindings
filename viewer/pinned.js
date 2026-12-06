@@ -7,6 +7,7 @@
 
 import { h, uiIcon } from './dom.js';
 import { CodeReader, MESSAGES_JA } from '../reader/src/index.js';
+import { wordHighlightsFor } from './code.js';
 import { codeFontSize } from './code.js';
 
 const baseName = (uri) => String(uri || '').split('/').pop();
@@ -57,6 +58,7 @@ export class PinnedCode {
       messages: MESSAGES_JA,
       navigateOnClick: 'mod',
       ariaLabel: `固定したコード ${this.label}`,
+      wordHighlights: wordHighlightsFor(this.app),
       keymap: localStorage.getItem('agentfindings.keymap') || 'vim',
       fontSize: codeFontSize(),
       peekActions: this.app.pinPeekActions(),

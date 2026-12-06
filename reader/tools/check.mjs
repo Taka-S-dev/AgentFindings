@@ -325,6 +325,95 @@ export async function run(outDir) {
     await sleep(300);
     check('occurrences are highlighted', (await evaluate('document.querySelectorAll(".cr-occ").length')) >= 3);
 
+    // Pinned word highlight (Ctrl+K Ctrl+H): stays when the cursor moves away, and the same key removes it
+    await key('k', 2);
+    await key('h', 2);
+    await sleep(200);
+    const pinOn = await evaluate('document.querySelectorAll(".cr-pin").length');
+    const pinAll = await evaluate('window.reader.pinMatches.length');
+    await evaluate('(() => { const r = window.reader; r.setSelection({ line: 1, ch: 0 }); return 1; })()');
+    await sleep(300);
+    // 画面に出ている行だけを描くので、動いたあとはファイル全体の一致の数で比べる
+    const pinKept = await evaluate('window.reader.pinMatches.length');
+    await evaluate('(() => { const r = window.reader; r.toggleWordHighlight("verbose"); return 1; })()');
+    await sleep(200);
+    const pinOff = await evaluate('document.querySelectorAll(".cr-pin").length');
+    check('Ctrl+K Ctrl+H pins a word color that stays after the cursor moves, and toggling removes it', pinOn >= 3 && pinAll >= 3 && pinKept === pinAll && pinOff === 0, JSON.stringify({ pinOn, pinAll, pinKept, pinOff }));
+
+    // The list of highlighted words: type a word to add it, the breadcrumb chip opens the list, Delete removes
+    const mng = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      const input = () => document.querySelector('.cr-quick input');
+      const key = (k) => input().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      r.manageHighlights();
+      await wait(100);
+      input().value = 'verbose';
+      input().dispatchEvent(new Event('input'));
+      await wait(100);
+      const offer = document.querySelector('.cr-quick li').textContent;
+      key('Enter');
+      await wait(200);
+      const chip = (document.querySelector('.cr-pins-chip') || {}).textContent || '';
+      document.querySelector('.cr-pins-chip').click();
+      await wait(150);
+      const listed = [...document.querySelectorAll('.cr-quick li .cr-qname')].map((x) => x.textContent);
+      key('Delete');
+      await wait(150);
+      const after = r.wordHighlights.size;
+      key('Escape');
+      await wait(100);
+      return { offer, chip, listed, after, chipGone: !document.querySelector('.cr-pins-chip') };
+    })()`);
+    check('the highlight list adds a typed word, the breadcrumb chip opens it, and Delete removes it', /verbose/.test(mng.offer) && mng.chip === '1' && mng.listed[0] === 'verbose' && mng.after === 0 && mng.chipGone, JSON.stringify(mng));
+
+    // Next / previous highlighted place: F8 and the breadcrumb arrows, with "n/total"
+    const nav = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      r.wordHighlights.add('verbose');
+      await wait(100);
+      r.setSelection({ line: 1, ch: 0 });
+      r.runCommand('nextHighlight');
+      await wait(100);
+      const first = r.getSelectedText() + '@' + r.getCursor().line;
+      const msg1 = [...document.querySelectorAll('.cr-message')].map((m) => m.textContent).pop() || '';
+      document.querySelectorAll('.cr-pins-step')[1].click();
+      await wait(100);
+      const second = r.getCursor().line;
+      document.querySelectorAll('.cr-pins-step')[0].click();
+      await wait(100);
+      const back = r.getCursor().line;
+      r.wordHighlights.clear();
+      return { first, msg1, second, back, firstLine: Number(first.split('@')[1]) };
+    })()`);
+    check('F8 and the breadcrumb arrows step through a highlighted word and say which one of how many', /^verbose@/.test(nav.first) && /verbose\s+1\/\d+/.test(nav.msg1) && nav.second > nav.firstLine && nav.back === nav.firstLine, JSON.stringify(nav));
+
+    // The arrows on a row of the highlight list step through that word without closing the list
+    const rowNav = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      r.wordHighlights.add('verbose');
+      r.setSelection({ line: 1, ch: 0 });
+      r.manageHighlights();
+      await wait(150);
+      const down = () => [...document.querySelectorAll('.cr-quick li .cr-qbtn')].find((b) => b.textContent === '↓').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      down();
+      await wait(150);
+      const first = r.getCursor().line;
+      down();
+      await wait(150);
+      const second = r.getCursor().line;
+      const open = !!document.querySelector('.cr-quick');
+      const detail = (document.querySelector('.cr-quick li .cr-qdetail') || {}).textContent || '';
+      document.querySelector('.cr-quick input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wait(150);
+      const kept = r.getCursor().line;
+      r.wordHighlights.clear();
+      return { first, second, open, detail, kept };
+    })()`);
+    check('the arrows on a row of the highlight list step through the word, keep the list open, and Escape keeps the place', rowNav.open && rowNav.second > rowNav.first && /^2\/\d+/.test(rowNav.detail) && rowNav.kept === rowNav.second, JSON.stringify(rowNav));
+
     // Find (Ctrl+F) with a count
     await key('f', 2);
     await sleep(200);

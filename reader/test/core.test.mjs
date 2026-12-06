@@ -388,3 +388,26 @@ test('result filter: and, or, not, file:, path:', async () => {
   assert.equal(f('-file:test', 'src/test_a.c', 'x'), false);
   assert.equal(f('FOO', 'a.c', 'foo'), true, 'case-insensitive');
 });
+
+test('WordHighlights: colors in order, reuse a freed color, toggle, replace, and tell listeners', async () => {
+  const { WordHighlights, HIGHLIGHT_COLORS } = await import('../src/highlights.js');
+  const w = new WordHighlights([{ text: 'buf', color: 3 }, { text: '' }, null]);
+  assert.deepEqual(w.items, [{ text: 'buf', color: 3, whole: true }], 'empty and broken items are dropped');
+  let changes = 0;
+  w.on('change', () => changes++);
+  assert.equal(w.add('len').color, 0, 'the first free color');
+  assert.equal(w.add('s->rbio').whole, false, 'text with other characters matches as written');
+  assert.equal(w.toggle('len'), false, 'toggle removes a pinned word');
+  assert.equal(w.add('n').color, 0, 'a freed color is used again');
+  assert.equal(w.toggle('n'), false);
+  w.set([{ text: 'a' }, { text: 'a' }, { text: 'b', color: 99 }]);
+  assert.deepEqual(w.items.map((x) => [x.text, x.color]), [['a', 0], ['b', 1]], 'set drops duplicates and bad colors');
+  const before = changes;
+  w.set([{ text: 'a', color: 0 }, { text: 'b', color: 1 }]);
+  assert.equal(changes, before, 'setting the same list tells nobody');
+  w.clear();
+  assert.equal(w.size, 0);
+  assert.ok(changes > before);
+  const many = new WordHighlights(Array.from({ length: HIGHLIGHT_COLORS + 2 }, (_, i) => ({ text: 'w' + i })));
+  assert.ok(many.items.every((x) => x.color >= 0 && x.color < HIGHLIGHT_COLORS), 'colors repeat after the last one');
+});

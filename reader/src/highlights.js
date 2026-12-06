@@ -1,0 +1,90 @@
+// Pinned word highlights: words the reader keeps colored until they are removed, in every file.
+//
+//   const words = new WordHighlights(saved);           // [{ text, color, whole }]
+//   new CodeReader(host, { wordHighlights: words });     // readers given the same list share it
+//   words.on('change', () => save(words.items));
+//
+// Each word gets the first free color of HIGHLIGHT_COLORS (then they repeat). `whole` matches
+// whole words only; a selection with other characters (s->len, "abc") matches as written.
+
+import { Emitter } from './events.js';
+
+export const HIGHLIGHT_COLORS = 8;
+
+export class WordHighlights {
+  constructor(items = []) {
+    this.events = new Emitter((e) => console.error(e));
+    this.list = [];
+    for (const it of Array.isArray(items) ? items : []) {
+      if (it && typeof it.text === 'string' && it.text) this.list.push(norm(it, this.list));
+    }
+  }
+
+  on(type, fn) {
+    return this.events.on(type, fn);
+  }
+
+  get items() {
+    return this.list.map((x) => ({ ...x }));
+  }
+
+  get size() {
+    return this.list.length;
+  }
+
+  find(text) {
+    return this.list.find((x) => x.text === text) || null;
+  }
+
+  add(text, opts = {}) {
+    if (!text || this.find(text)) return this.find(text);
+    const it = norm({ text, whole: opts.whole ?? /^\w+$/.test(text), color: opts.color }, this.list);
+    this.list.push(it);
+    this.events.emit('change', { added: it });
+    return it;
+  }
+
+  remove(text) {
+    const i = this.list.findIndex((x) => x.text === text);
+    if (i < 0) return false;
+    const [it] = this.list.splice(i, 1);
+    this.events.emit('change', { removed: it });
+    return true;
+  }
+
+  // Add the word, or remove it if it is already pinned. Returns true when it is now pinned
+  toggle(text, opts = {}) {
+    if (this.find(text)) {
+      this.remove(text);
+      return false;
+    }
+    return !!this.add(text, opts);
+  }
+
+  // Replace the whole list (for example, with one saved by another window)
+  set(items) {
+    const next = [];
+    for (const it of Array.isArray(items) ? items : []) if (it && typeof it.text === 'string' && it.text && !next.some((x) => x.text === it.text)) next.push(norm(it, next));
+    if (JSON.stringify(next) === JSON.stringify(this.list)) return;
+    this.list = next;
+    this.events.emit('change', { replaced: true });
+  }
+
+  clear() {
+    if (!this.list.length) return;
+    this.list = [];
+    this.events.emit('change', { cleared: true });
+  }
+}
+
+// The first color no pinned word uses (then they repeat)
+function norm(it, list) {
+  const used = new Set(list.map((x) => x.color));
+  let color = Number.isInteger(it.color) && it.color >= 0 && it.color < HIGHLIGHT_COLORS ? it.color : -1;
+  if (color < 0) {
+    color = 0;
+    while (used.has(color) && color < HIGHLIGHT_COLORS) color++;
+    if (color >= HIGHLIGHT_COLORS) color = list.length % HIGHLIGHT_COLORS;
+  }
+  return { text: String(it.text), color, whole: it.whole !== false && /^\w+$/.test(String(it.text)) };
+}

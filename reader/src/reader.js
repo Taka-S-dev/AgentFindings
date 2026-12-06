@@ -26,6 +26,7 @@ import { PeekWidget } from './peek.js';
 import { ScrollBar } from './scrollbar.js';
 import { FlashJump } from './flash.js';
 import { DEFAULT_KEYS, VIM_KEYS, registerDefaultCommands } from './commands.js';
+import { WordHighlights, HIGHLIGHT_COLORS } from './highlights.js';
 
 const DEFAULTS = {
   theme: 'dark',
@@ -53,6 +54,9 @@ const DEFAULTS = {
   peekActions: [],
   // Size of the code text in px; 0 keeps the stylesheet's (--cr-font-size). See setFontSize()
   fontSize: 0,
+  // Pinned word highlights (a WordHighlights). Readers given the same one share the colored words;
+  // a peek panel uses its reader's. Without one, the reader keeps its own
+  wordHighlights: null,
 };
 
 let readerSeq = 0;
@@ -83,6 +87,8 @@ export class CodeReader {
     this.goalCol = null;
     this.searchHits = { matches: [], current: -1 };
     this.occurrences = [];
+    this.pinMatches = [];
+    this.pinByLine = null;
     this.bracketMatch = null;
     this.linkRange = null;
     this.activeGuide = null;
@@ -119,6 +125,8 @@ export class CodeReader {
     if (options.plugins) for (const p of options.plugins) this.use(p);
     this._resizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.layoutChanged()) : null;
     if (this._resizeObs) this._resizeObs.observe(this.root);
+    this.wordHighlights = this.options.wordHighlights || (this.parent && this.parent.wordHighlights) || new WordHighlights();
+    this.disposables.push(this.wordHighlights.on('change', () => this._updatePins()));
     if (options.text != null) this.setDocument(options.text, { uri: options.uri, language: options.language });
     else this._renderEmpty();
   }
@@ -221,6 +229,7 @@ export class CodeReader {
     this.maxWidth = 0;
     this.searchHits = { matches: [], current: -1 };
     this.occurrences = [];
+    this._updatePins(true);
     this.bracketMatch = null;
     this.linkRange = null;
     this.hover.hide(true);
@@ -1268,6 +1277,7 @@ export class CodeReader {
     }
     const hits = this.searchHits.byLine && this.searchHits.byLine.get(line);
     if (hits) for (const m of hits) out.push({ start: m.start, end: m.end, className: m === this.searchHits.matches[this.searchHits.current] ? 'cr-find-current' : 'cr-find' });
+    if (this.pinByLine) for (const m of this.pinByLine.get(line) || []) out.push({ start: m.start, end: m.end, className: `cr-pin cr-pin-${m.color}` });
     if (this.occByLine) for (const m of this.occByLine.get(line) || []) out.push({ start: m.start, end: m.end, className: 'cr-occ' });
     if (this.bracketMatch) for (const p of this.bracketMatch) if (p.line === line) out.push({ start: p.ch, end: p.ch + 1, className: 'cr-bm' });
     if (this.flashByLine) for (const m of this.flashByLine.get(line) || []) out.push({ start: m.start, end: m.end, className: 'cr-flash-match' });
@@ -1363,6 +1373,16 @@ export class CodeReader {
     for (const sc of scopes) {
       c.appendChild(el('span', { class: 'cr-crumb-sep' }, '›'));
       c.appendChild(el('button', { title: sc.label, onclick: () => this.navigate({ line: sc.start, ch: 0 }, { reason: 'breadcrumb' }) }, sc.name || sc.label));
+    }
+    // Pinned words: a small button at the right with their colors; it opens the list
+    const wh = this.wordHighlights;
+    if (wh && wh.size) {
+      const chip = el('button', { class: 'cr-pins-chip', title: `${this.t('highlightsTitle', wh.size)}\n${this.t('highlightsNav')}\n${wh.list.map((w) => w.text).join('\n')}`, onclick: () => this.manageHighlights() },
+        ...wh.list.slice(0, 8).map((w) => el('span', { class: `cr-qswatch cr-pin-${w.color}` })), String(wh.size));
+      // 前・次の場所へ（カーソルの単語が色付きならその単語、でなければ色を付けた単語のどれか）
+      const prev = el('button', { class: 'cr-nav cr-pins-step', title: `${this.t('highlightPrev')} (Shift+F8)`, 'aria-label': this.t('highlightPrev'), onclick: () => this.nextHighlight(null, -1) }, '↑');
+      const next = el('button', { class: 'cr-nav cr-pins-step', title: `${this.t('highlightNext')} (F8)`, 'aria-label': this.t('highlightNext'), onclick: () => this.nextHighlight(null, 1) }, '↓');
+      c.append(chip, prev, next);
     }
     const key = scopes.map((s) => s.start).join(',');
     if (key !== this._scopeKey) {
@@ -1841,6 +1861,116 @@ export class CodeReader {
       this.activeGuide = { col, from: sc.open, to: sc.end };
     }
     if (JSON.stringify(prev) !== JSON.stringify(this.activeGuide)) this._bump();
+  }
+
+  // Pinned word highlights: find every pinned word in this document. quiet: do not redraw yet
+  _updatePins(quiet) {
+    const had = this.pinMatches.length;
+    this.pinMatches = [];
+    this.pinByLine = null;
+    if (this.doc && this.wordHighlights) {
+      for (const w of this.wordHighlights.list) {
+        const r = this.doc.search(w.text, { wholeWord: w.whole, caseSensitive: true, limit: 5000 });
+        for (const m of r.matches) this.pinMatches.push({ ...m, color: w.color % HIGHLIGHT_COLORS, text: w.text });
+      }
+      const byLine = new Map();
+      for (const m of this.pinMatches) {
+        if (!byLine.has(m.line)) byLine.set(m.line, []);
+        byLine.get(m.line).push(m);
+      }
+      this.pinByLine = byLine;
+    }
+    if (quiet) return;
+    this._updateCrumbs();
+    if (!had && !this.pinMatches.length) return;
+    this._bump();
+    if (this.scrollbar) this.scrollbar.invalidate();
+  }
+
+  // The list of pinned words: type a word and Enter to pin it; choose a word to go to its next
+  // place in this file; Delete or × removes it
+  manageHighlights() {
+    const wh = this.wordHighlights;
+    this.quick.show({
+      placeholder: this.t('highlightsPlaceholder'),
+      value: '',
+      filter: false,
+      emptyText: this.t('highlightsEmpty'),
+      items: (q) => {
+        const t = q.trim();
+        const words = wh.list.filter((w) => !t || w.text.toLowerCase().includes(t.toLowerCase()));
+        const out = [];
+        if (t && !wh.find(t) && t.length <= 200 && !t.includes('\n')) out.push({ label: this.t('pinHighlight', t), add: t });
+        const h = this.sel.head;
+        for (const w of words) {
+          const same = this.pinMatches.filter((m) => m.text === w.text).sort((a, b) => a.line - b.line || a.start - b.start);
+          // カーソルがこの単語の上なら、何番目か（3/25）
+          const at = same.findIndex((m) => m.line === h.line && m.start <= h.ch && h.ch <= m.end);
+          const detail = !this.doc ? '' : at >= 0 ? this.t('highlightsAt', at + 1, same.length) : this.t('highlightsCount', same.length);
+          out.push({
+            label: w.text, word: w.text, swatch: w.color, removable: true, detail,
+            // 前・次の場所へ。押しても一覧は閉じず、続けて押すと順に進む（何番目かも変わる）
+            buttons: same.length ? [
+              { label: '↑', title: this.t('highlightPrev'), key: 'Shift+F8', run: () => this.nextHighlight(w.text, -1, { quiet: true }) },
+              { label: '↓', title: this.t('highlightNext'), key: 'F8', run: () => this.nextHighlight(w.text, 1, { quiet: true }) },
+            ] : [],
+          });
+        }
+        if (!t && wh.size > 1) out.push({ label: this.t('clearHighlights', wh.size), clear: true });
+        return out;
+      },
+      onDelete: (it) => wh.remove(it.word),
+      onAccept: (it, q) => {
+        if (!it) {
+          const t = q.trim();
+          if (t && !wh.find(t)) wh.add(t);
+          return;
+        }
+        if (it.add) wh.add(it.add);
+        else if (it.clear) wh.clear();
+        else if (it.word) this.nextHighlight(it.word);
+      },
+    });
+  }
+
+  // Go to the next (dir 1) or previous (dir -1) place of a pinned word in this file, wrapping
+  // around. text: that word; without it, the pinned word under the cursor, or else any pinned word
+  nextHighlight(text, dir = 1, opts = {}) {
+    const h = this.sel.head;
+    if (!text) {
+      const under = this.pinMatches.find((m) => m.line === h.line && m.start <= h.ch && h.ch <= m.end);
+      text = under ? under.text : null;
+    }
+    const list = this.pinMatches.filter((m) => !text || m.text === text).sort((a, b) => a.line - b.line || a.start - b.start);
+    if (!list.length) {
+      this.showMessage(this.t(this.wordHighlights.size ? 'highlightsNoneHere' : 'highlightsEmpty'));
+      return false;
+    }
+    const after = (x) => x.line > h.line || (x.line === h.line && x.start > h.ch);
+    const before = (x) => x.line < h.line || (x.line === h.line && x.end < h.ch);
+    const m = dir > 0 ? list.find(after) || list[0] : [...list].reverse().find(before) || list[list.length - 1];
+    this.navigate({ line: m.line, ch: m.start, endCh: m.end }, { reason: 'highlight' });
+    const same = list.filter((x) => x.text === m.text);
+    // 一覧から動かすときは、一覧の行に何番目かが出るので、知らせは出さない
+    if (!opts.quiet) this.showMessage(`${m.text}  ${same.indexOf(m) + 1}/${same.length}`);
+    return true;
+  }
+
+  // The word at the cursor, or the selected text on one line: what to pin. null if nothing
+  highlightTarget() {
+    const s = this.getSelection();
+    if (!s.empty) {
+      const t = this.getSelectedText();
+      return s.from.line === s.to.line && t.trim() && t.length <= 200 ? t : null;
+    }
+    const w = this.wordAt(s.head);
+    return w ? w.text : null;
+  }
+
+  // Pin the word at the cursor (or the selection) with a color, or unpin it
+  toggleWordHighlight(text = this.highlightTarget()) {
+    if (!text) return false;
+    return this.wordHighlights.toggle(text);
   }
 
   _updateOccurrences() {

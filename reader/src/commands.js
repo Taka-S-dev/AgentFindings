@@ -41,6 +41,10 @@ export const DEFAULT_KEYS = {
   'Ctrl+T': 'popTag',
   'Mod+Shift+T': 'workspaceSymbols',
   'Shift+Alt+H': 'showCallHierarchy',
+  'Mod+K Mod+H': 'toggleWordHighlight',
+  'Mod+K Mod+Shift+H': 'manageHighlights',
+  F8: 'nextHighlight',
+  'Shift+F8': 'prevHighlight',
   'Ctrl+;': 'flash',
   'Alt+Shift+T': 'workspaceSymbols',
   'Mod+Shift+O': 'goToSymbol',
@@ -96,6 +100,8 @@ export const VIM_KEYS = {
   'g r': 'findReferences',
   'Ctrl+O': 'goBack',
   'Ctrl+I': 'goForward',
+  '] h': 'nextHighlight',
+  '[ h': 'prevHighlight',
   'z c': 'fold',
   'z o': 'unfold',
   'z a': 'toggleFold',
@@ -271,6 +277,12 @@ export function registerDefaultCommands(r) {
   c.register('peekDefinition', () => r.peekDefinition());
   c.register('findReferences', () => r.findReferences());
   c.register('showHover', () => r.showHover());
+  // Pinned word highlights: color the word at the cursor (or the selection) in every file, or uncolor it
+  c.register('toggleWordHighlight', () => r.toggleWordHighlight());
+  c.register('clearWordHighlights', () => r.wordHighlights.clear());
+  c.register('manageHighlights', () => r.manageHighlights());
+  c.register('nextHighlight', () => r.nextHighlight(null, 1));
+  c.register('prevHighlight', () => r.nextHighlight(null, -1));
   c.register('goBack', () => r.goBack());
   c.register('goForward', () => r.goForward());
   c.register('fold', () => r.fold(r.sel.head.line) || r.fold(r._foldFor(r.sel.head.line)?.start));

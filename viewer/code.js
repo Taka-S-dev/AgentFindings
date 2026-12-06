@@ -12,7 +12,31 @@ import { h, sv, clearEl, toast, uiIcon } from './dom.js';
 import { CLAIM_STATUS } from '../core/investigation.js';
 import { claimLabel } from './views.js';
 import { richText } from './explain.js';
-import { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA } from '../reader/src/index.js';
+import { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA, WordHighlights } from '../reader/src/index.js';
+
+// 色で固定した単語。画面のすべてのコードの欄（ピーク・固定したコード・探す欄のプレビューも）で 1 つを共有し、
+// 覚えておく。別の窓で変えたら、こちらにも映す
+const HIGHLIGHTS_KEY = 'agentfindings.highlights';
+export function wordHighlightsFor(app) {
+  if (app.wordHighlights) return app.wordHighlights;
+  const load = () => {
+    try {
+      return JSON.parse(localStorage.getItem(HIGHLIGHTS_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  };
+  const words = new WordHighlights(load());
+  words.on('change', () => {
+    const v = JSON.stringify(words.items);
+    if (localStorage.getItem(HIGHLIGHTS_KEY) !== v) localStorage.setItem(HIGHLIGHTS_KEY, v);
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === HIGHLIGHTS_KEY) words.set(load());
+  });
+  app.wordHighlights = words;
+  return words;
+}
 
 const CONF_SHORT = { high: 'high', medium: 'medium', low: 'low' };
 const CONF_RANK = { low: 0, unrated: 1, medium: 2, high: 3 };
@@ -115,6 +139,7 @@ export class CodeView {
       messages: MESSAGES_JA,
       navigateOnClick: 'mod',
       ariaLabel: 'コード',
+      wordHighlights: wordHighlightsFor(this.app),
       // Vim の操作（hjkl・gg・/・s で一気に飛ぶ など）。既定で有効、帯のボタンで切り替え
       keymap: localStorage.getItem('agentfindings.keymap') || 'vim',
       fontSize: codeFontSize(),

@@ -67,6 +67,12 @@ export class ScrollBar {
     const span = (d) => Math.max(2, ((r.layout.lineTop(d.endLine) + r.lineHeight - r.layout.lineTop(d.line)) / total) * h);
     for (const d of decos) if (d.overview.under) mark(d.line, d.overview.color, d.overview.lane || 'full', span(d));
     for (const d of decos) if (!d.overview.under) mark(d.line, d.overview.color, d.overview.lane || 'left', span(d));
+    // Pinned words, in their colors (left side, under the occurrences)
+    const pinColor = [];
+    for (const m of r.pinMatches || []) {
+      if (!pinColor[m.color]) pinColor[m.color] = cs.getPropertyValue(`--cr-pin-${m.color}`).trim() || '#c8a';
+      mark(m.line, pinColor[m.color], 'left', 2);
+    }
     const occ = cs.getPropertyValue('--cr-gutter-fg').trim() || '#888';
     for (const m of r.occurrences) mark(m.line, occ, 'center', 2);
     const find = cs.getPropertyValue('--cr-find-current-border').trim() || '#f8b26a';

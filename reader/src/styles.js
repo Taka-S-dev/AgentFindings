@@ -29,6 +29,7 @@ export const READER_CSS = `
   --cr-line-highlight: rgba(255, 255, 255, 0.045); --cr-selection: rgba(38, 79, 120, 0.85); --cr-selection-inactive: rgba(58, 61, 65, 0.9);
   --cr-find-bg: rgba(234, 92, 0, 0.33); --cr-find-current-bg: rgba(81, 92, 106, 0.9); --cr-find-current-border: #f8b26a;
   --cr-occ-bg: rgba(87, 87, 87, 0.72); --cr-bracket-match-bg: rgba(0, 100, 0, 0.12); --cr-bracket-match: #888;
+  --cr-pin-0: #e0b23c; --cr-pin-1: #4fc1ff; --cr-pin-2: #c586f0; --cr-pin-3: #6fcf6f; --cr-pin-4: #f07f7f; --cr-pin-5: #40d0c0; --cr-pin-6: #f0a050; --cr-pin-7: #8fa8ff; --cr-pin-alpha: 0.28;
   --cr-caret: #aeafad; --cr-link: #4e94ce; --cr-guide: rgba(255, 255, 255, 0.07); --cr-guide-active: rgba(255, 255, 255, 0.22);
   --cr-widget-bg: #25272c; --cr-widget-border: #3c3f45; --cr-widget-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   --cr-input-bg: #1b1d21; --cr-hover-row: rgba(255, 255, 255, 0.06); --cr-accent: #3794ff; --cr-match: #2aaaff;
@@ -47,6 +48,7 @@ export const READER_CSS = `
   --cr-line-highlight: rgba(0, 0, 0, 0.04); --cr-selection: #add6ff; --cr-selection-inactive: #e5ebf1;
   --cr-find-bg: rgba(234, 92, 0, 0.25); --cr-find-current-bg: #a8ac94; --cr-find-current-border: #b6720b;
   --cr-occ-bg: rgba(87, 87, 87, 0.18); --cr-bracket-match-bg: rgba(0, 100, 0, 0.1); --cr-bracket-match: #b9b9b9;
+  --cr-pin-0: #b88a00; --cr-pin-1: #0a7fd1; --cr-pin-2: #9b45c9; --cr-pin-3: #2f8f2f; --cr-pin-4: #d03c3c; --cr-pin-5: #0f938a; --cr-pin-6: #c76a00; --cr-pin-7: #4a62d8; --cr-pin-alpha: 0.2;
   --cr-caret: #000; --cr-link: #0066bf; --cr-guide: rgba(0, 0, 0, 0.08); --cr-guide-active: rgba(0, 0, 0, 0.28);
   --cr-widget-bg: #f8f8f8; --cr-widget-border: #c8c8c8; --cr-widget-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
   --cr-input-bg: #fff; --cr-hover-row: rgba(0, 0, 0, 0.05); --cr-accent: #005fb8; --cr-match: #0066bf;
@@ -104,6 +106,19 @@ export const READER_CSS = `
 .cr-find { background: var(--cr-find-bg); }
 .cr-find-current { background: var(--cr-find-current-bg); box-shadow: 0 0 0 1px var(--cr-find-current-border); }
 .cr-occ { background: var(--cr-occ-bg); border-radius: 2px; }
+/* Pinned word highlights: a tinted background and an underline in the word's color */
+.cr-pin { --cr-pin-c: var(--cr-pin-0); background: color-mix(in srgb, var(--cr-pin-c) calc(var(--cr-pin-alpha) * 100%), transparent); box-shadow: inset 0 -2px 0 var(--cr-pin-c); border-radius: 2px; }
+.cr-pin-1 { --cr-pin-c: var(--cr-pin-1); } .cr-pin-2 { --cr-pin-c: var(--cr-pin-2); } .cr-pin-3 { --cr-pin-c: var(--cr-pin-3); }
+.cr-qswatch { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--cr-pin-c, var(--cr-pin-0)); margin-right: 2px; }
+.cr-qswatch.cr-pin-0 { --cr-pin-c: var(--cr-pin-0); }
+.cr-quick li .cr-qbtn { flex: none; border: 1px solid transparent; background: none; color: var(--cr-muted); font: inherit; padding: 0 6px; border-radius: 3px; cursor: pointer; }
+.cr-quick li .cr-qbtn-first { margin-left: auto; }
+.cr-quick li .cr-qbtn:hover { color: var(--cr-fg); background: var(--cr-hover-row); border-color: var(--cr-widget-border); }
+.cr-quick li .cr-qbtn-first ~ .cr-qremove { margin-left: 4px; }
+.cr-quick li .cr-qremove { margin-left: auto; flex: none; border: 0; background: none; color: var(--cr-muted); font: inherit; padding: 0 6px; border-radius: 3px; cursor: pointer; }
+.cr-quick li .cr-qremove:hover { color: var(--cr-fg); background: var(--cr-hover-row); }
+.cr-crumbs .cr-pins-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 0 6px; }
+.cr-pin-4 { --cr-pin-c: var(--cr-pin-4); } .cr-pin-5 { --cr-pin-c: var(--cr-pin-5); } .cr-pin-6 { --cr-pin-c: var(--cr-pin-6); } .cr-pin-7 { --cr-pin-c: var(--cr-pin-7); }
 .cr-bm { background: var(--cr-bracket-match-bg); box-shadow: 0 0 0 1px var(--cr-bracket-match); }
 .cr-link { text-decoration: underline; cursor: pointer; color: var(--cr-link) !important; }
 .cr-caret { display: inline-block; position: relative; width: 0; height: var(--cr-line-height); vertical-align: top; }

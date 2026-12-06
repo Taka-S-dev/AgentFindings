@@ -39,9 +39,13 @@ export class QuickPick {
     return !!this.box;
   }
 
-  // spec: { placeholder, items: [{ label, detail?, kind?, kindClass?, ... }] | (query) => items (may be async),
+  // spec: { placeholder, items: [{ label, detail?, kind?, kindClass?, swatch?, removable?, ... }] | (query) => items (may be async),
   //         onAccept(item, query), onPreview?(item), preview?(item) -> { uri, line } | null,
-  //         onCancel?(), emptyText?, value?, filter?: false, debounce?: ms }
+  //         onCancel?(), emptyText?, value?, filter?: false, debounce?: ms,
+  //         onDelete?(item): Delete or the row's × removes a removable item; the list stays open }
+  // An item's buttons: [{ label, title, key?, run(item) }] are drawn on its row. A button (or its key, such as
+  // 'F8' or 'Shift+F8', on the selected row) runs without closing the list; where it moved the view is kept
+  // when the list closes
   show(spec) {
     this.close(false);
     const r = this.r;
@@ -98,9 +102,20 @@ export class QuickPick {
         this.index = i;
         this._accept();
       }, onmousemove: () => this.index !== i && this._select(i, false) },
+      it.swatch != null ? el('span', { class: `cr-qswatch cr-pin-${it.swatch}` }) : null,
       it.kindShort ? el('span', { class: `cr-qk cr-qk-${it.kindShort}`, title: it.kind || null }, it.kindShort) : it.kind ? el('span', { class: 'cr-qkind' }, it.kind) : null,
       el('span', { class: 'cr-qname' }, highlight(it.label, row.positions)),
-      it.detail ? el('span', { class: 'cr-qdetail' }, it.detail) : null);
+      it.detail ? el('span', { class: 'cr-qdetail' }, it.detail) : null,
+      ...(it.buttons || []).map((b, k) => el('button', { class: `cr-qbtn${k === 0 ? ' cr-qbtn-first' : ''}`, title: b.key ? `${b.title || b.label} (${b.key})` : b.title || b.label, 'aria-label': b.title || b.label, onmousedown: (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._runButton(i, b);
+      } }, b.label)),
+      it.removable && spec.onDelete ? el('button', { class: 'cr-qremove', title: `${this.r.t('remove')} (Delete)`, 'aria-label': this.r.t('remove'), onmousedown: (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this._delete(i);
+      } }, '×') : null);
       this.list.appendChild(li);
     });
     if (spec.autoPreview !== false) this._preview();
@@ -164,7 +179,43 @@ export class QuickPick {
     } else if (ev.key === 'Escape') {
       ev.preventDefault();
       this.close(true);
+    } else if (this._rowButtonFor(ev)) {
+      ev.preventDefault();
+      this._runButton(this.index, this._rowButtonFor(ev));
+    } else if (ev.key === 'Delete' && this.spec && this.spec.onDelete && this.rows && this.rows[this.index] && this.rows[this.index].item.removable) {
+      ev.preventDefault();
+      this._delete(this.index);
     }
+  }
+
+  // The selected row's button for a key ('F8', 'Shift+F8')
+  _rowButtonFor(ev) {
+    const row = this.rows && this.rows[this.index];
+    const stroke = `${ev.shiftKey ? 'Shift+' : ''}${ev.key}`;
+    return row && row.item.buttons ? row.item.buttons.find((b) => b.key === stroke) || null : null;
+  }
+
+  // Run a row's button without closing the list; keep where it moved the view, and draw the rows again
+  async _runButton(i, b) {
+    const row = this.rows && this.rows[i];
+    if (!row) return;
+    await b.run(row.item);
+    if (!this.box) return;
+    this.saved = this.r.saveViewState();
+    await this._refresh();
+    if (this.rows.length) this._select(Math.min(i, this.rows.length - 1), false);
+    this.input.focus();
+  }
+
+  // Remove a row's item (the host does it) and draw the list again, keeping the place
+  async _delete(i) {
+    const row = this.rows && this.rows[i];
+    if (!row || !this.spec || !this.spec.onDelete) return;
+    await this.spec.onDelete(row.item);
+    if (!this.box) return;
+    await this._refresh();
+    if (this.rows.length) this._select(Math.min(i, this.rows.length - 1));
+    this.input.focus();
   }
 
   _accept() {

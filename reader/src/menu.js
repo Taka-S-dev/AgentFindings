@@ -26,6 +26,15 @@ export class ContextMenu {
       if (r.events.has('callHierarchy')) items.push({ label: r.t('callHierarchy'), command: 'showCallHierarchy', group: 'navigation' });
       if (items.length) items.push({ separator: true });
     }
+    // Pin a color on the word (or selection), in every file
+    const target = r.highlightTarget();
+    if (target) {
+      const pinned = !!r.wordHighlights.find(target);
+      items.push({ label: r.t(pinned ? 'unpinHighlight' : 'pinHighlight', target.length > 24 ? `${target.slice(0, 24)}…` : target), command: 'toggleWordHighlight', group: 'highlight' });
+    }
+    items.push({ label: r.t('manageHighlights'), command: 'manageHighlights', group: 'highlight' });
+    if (r.wordHighlights.size) items.push({ label: r.t('clearHighlights', r.wordHighlights.size), command: 'clearWordHighlights', group: 'highlight' });
+    items.push({ separator: true });
     items.push({ label: r.t('copy'), command: 'copy', group: 'clipboard', enabled: true });
     items.push({ label: r.t('copyPath'), command: 'copyPathLine', group: 'clipboard', enabled: !!r.uri });
     items.push({ separator: true });

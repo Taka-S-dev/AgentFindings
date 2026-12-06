@@ -9,6 +9,7 @@
 
 import { h, clearEl, toast } from './dom.js';
 import { fuzzyFilter, fuzzyMatch, parseFileLine, CodeReader, MESSAGES_JA } from '../reader/src/index.js';
+import { wordHighlightsFor } from './code.js';
 import { codeFontSize } from './code.js';
 import { locText, clip } from '../core/util.js';
 import { SYM_KIND_JA } from './symbols.js';
@@ -219,6 +220,7 @@ export class Finder {
     this.preview = new CodeReader(this.previewHost, {
       theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
       messages: MESSAGES_JA,
+      wordHighlights: wordHighlightsFor(this.app),
       keymap: false,
       hover: { enabled: false },
       contextMenu: false,

@@ -13,6 +13,7 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 
 export const ORDER = [
   'src/events.js',
+  'src/highlights.js',
   'src/text.js',
   'src/monarch.js',
   'src/languages.js',
@@ -43,7 +44,7 @@ export const ORDER = [
 
 export const PUBLIC = [
   'CodeReader', 'dedupeLocations', 'registerLanguage', 'getLanguage', 'detectLanguage', 'languageIds',
-  'TextDocument', 'cmpPos', 'Disposable', 'ReaderEvent', 'Emitter',
+  'TextDocument', 'cmpPos', 'Disposable', 'ReaderEvent', 'Emitter', 'WordHighlights', 'HIGHLIGHT_COLORS',
   'compileLanguage', 'tokenizeLine', 'LineTokenizer', 'tokenClass', 'BUILTIN_LANGUAGES',
   'MESSAGES_EN', 'MESSAGES_JA', 'format', 'parseBinding', 'eventStroke', 'Keymap', 'Commands',
   'DEFAULT_KEYS', 'VIM_KEYS', 'fuzzyMatch', 'fuzzyFilter', 'parseMarkdown', 'READER_CSS', 'installStyles',
