@@ -10,9 +10,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SKILL_SRC = join(ROOT, 'skill', 'SKILL.md');
 const PLACE = '<AgentFindings の場所>';
 
-// 入れる中身: 場所を書き換えた SKILL.md
+// 入れる中身: 場所を書き換えた SKILL.md。改行は LF にそろえる（Windows の Git が取り出すと CRLF になり、
+// 先頭の --- の行を読めないエージェントがある。取り出し方で入れる中身が変わらないように）
 export function skillText(root = ROOT) {
-  return readFileSync(SKILL_SRC, 'utf8').split(PLACE).join(root.replace(/\\/g, '/'));
+  return readFileSync(SKILL_SRC, 'utf8').replace(/\r\n/g, '\n').split(PLACE).join(root.replace(/\\/g, '/'));
 }
 
 // 入れる（同じなら書かない）。{ to, state: 'new' | 'updated' | 'same' }
