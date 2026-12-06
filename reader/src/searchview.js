@@ -4,7 +4,7 @@
 //   sv.on('open', (ev) => reader.open(ev.path, { line: ev.line, ch: ev.ch, endCh: ev.endCh }));
 //
 // The search itself is a provider: `search({ query, regex, caseSensitive, wholeWord, include,
-// exclude, encoding, signal, onFile })` calls onFile({ path, matches: [{ line, text, ranges:
+// exclude, encoding, signal, onFile })` calls onFile({ path, encoding?, matches: [{ line, text, ranges:
 // [{ start, end }], scope?: { name, line } }] }) as files are found and resolves to
 // { capped?, error?, timedOut? }. A match with `scope` is shown under a "ƒ name" row.
 //
@@ -76,6 +76,12 @@ function highlightPositions(text, positions) {
   }
   if (buf) out.push(on ? el('b', null, buf) : buf);
   return out;
+}
+
+// The name shown for a file's encoding
+const ENC_LABEL = { shift_jis: 'Shift_JIS', 'euc-jp': 'EUC-JP', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16BE' };
+function encLabel(e) {
+  return ENC_LABEL[e] || String(e || '').split('（')[0];
 }
 
 export class SearchView {
@@ -442,7 +448,9 @@ export class SearchView {
       const collapsed = tab.collapsed.has(f.path);
       const name = f.path.split('/').pop();
       const dir = f.path.slice(0, Math.max(0, f.path.length - name.length - 1));
-      this._row({ type: 'file', path: f.path }, 'cr-s-file', [chevron(!collapsed), defaultIcon({ name, dir: false }), el('span', { class: 'cr-ex-name' }, name), el('span', { class: 'cr-ex-detail' }, dir), el('span', { class: 'cr-s-count' }, String(ms.length))], f.path);
+      // UTF-8 でないファイル（Shift_JIS など）には、その文字コードの札
+      const enc = f.encoding ? el('span', { class: 'cr-s-enc-badge', title: this.t('encodingBadgeTitle', encLabel(f.encoding)) }, encLabel(f.encoding)) : null;
+      this._row({ type: 'file', path: f.path }, 'cr-s-file', [chevron(!collapsed), defaultIcon({ name, dir: false }), el('span', { class: 'cr-ex-name' }, name), el('span', { class: 'cr-ex-detail' }, dir), enc, el('span', { class: 'cr-s-count' }, String(ms.length))], f.path);
       rows++;
       if (collapsed) continue;
       let lastScope = null;

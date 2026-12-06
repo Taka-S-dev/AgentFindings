@@ -22,20 +22,57 @@ export class SourceError extends Error {
   }
 }
 
-// UTF-8 で読めなければ、日本語の古い文字コードを順に試す
+// ファイルの文字コードを決めて読む。順に:
+//   1. BOM（UTF-8・UTF-16 LE・UTF-16 BE）
+//   2. 正しい UTF-8 なら UTF-8
+//   3. Shift_JIS と EUC-JP の両方で読み、読めない文字（U+FFFD）の少ないほう。同じなら、半角カタカナの
+//      少ないほう（それも同じなら Shift_JIS）。どちらも半分より多く読めなければ、分からない（latin1 で出す）
+// 「最初にエラーなく読めたもの」にしないのは、EUC-JP の「表示」（C9BD BCA8）のように、バイトがどれも Shift_JIS の
+// 半角カタカナの範囲に入る文字は Shift_JIS としてエラーなく読めてしまい（ﾉｽｼｨ）、取り違えるため。読めない文字の数だけでも
+// 同点になるので、本物の Shift_JIS のコードではまれな半角カタカナの数で決める。
+// Shift_JIS は Windows-31J（CP932。NEC・IBM の拡張文字を含む）として読む
+const REPLACEMENT = String.fromCharCode(0xfffd);
+const countBad = (s) => {
+  let n = 0;
+  for (let i = s.indexOf(REPLACEMENT); i >= 0; i = s.indexOf(REPLACEMENT, i + 1)) n++;
+  return n;
+};
 export function decodeSource(buf) {
   if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return { text: new TextDecoder('utf-8').decode(buf.subarray(3)), encoding: 'utf-8' };
-  for (const enc of ['utf-8', 'shift_jis', 'euc-jp']) {
-    try {
-      return { text: new TextDecoder(enc, { fatal: true }).decode(buf), encoding: enc };
-    } catch {
-      /* 次を試す */
-    }
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return { text: new TextDecoder('utf-16le').decode(buf.subarray(2)), encoding: 'utf-16le' };
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) return { text: new TextDecoder('utf-16be').decode(buf.subarray(2)), encoding: 'utf-16be' };
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), encoding: 'utf-8' };
+  } catch {
+    /* 日本語の古い文字コードを比べる */
   }
-  return { text: new TextDecoder('windows-1252').decode(buf), encoding: 'unknown（latin1 で表示）' };
+  const sj = new TextDecoder('shift_jis').decode(buf);
+  const eu = new TextDecoder('euc-jp').decode(buf);
+  const bs = countBad(sj);
+  const be = countBad(eu);
+  if (bs * 2 > sj.length && be * 2 > eu.length) return { text: new TextDecoder('windows-1252').decode(buf), encoding: 'unknown（latin1 で表示）' };
+  const euc = be < bs || (be === bs && countHalfKana(eu) < countHalfKana(sj));
+  return euc ? { text: eu, encoding: 'euc-jp' } : { text: sj, encoding: 'shift_jis' };
 }
 
-function looksBinary(buf) {
+// 半角カタカナ（U+FF61〜U+FF9F）の数
+function countHalfKana(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xff61 && c <= 0xff9f) n++;
+  }
+  return n;
+}
+
+// 索引（global・tags ファイル）は UTF-8 として読むので、ほかの文字コードの行は読めない文字（U+FFFD）になる
+export function hasBadChars(s) {
+  return typeof s === 'string' && s.includes(REPLACEMENT);
+}
+
+// 中身でないファイル。NUL を含むもの（ただし UTF-16 は NUL を含むので、BOM があれば中身として読む）
+export function looksBinary(buf) {
+  if (buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff))) return false;
   const n = Math.min(buf.length, 8000);
   for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
   return false;
@@ -182,9 +219,17 @@ export class SourceRoot {
     const res = [];
     for (const line of out.split(/\r?\n/)) {
       const m = /^(\S+)\s+(\d+)\s+(\S+)\s?(.*)$/.exec(line);
-      if (m) res.push({ name: m[1], line: Number(m[2]), file: m[3].replace(/\\/g, '/').replace(/^\.\//, ''), kind: guessKind(m[4]), static: /^\s*static\b/.test(m[4]), text: m[4] });
+      if (m) res.push(this.fixText({ name: m[1], line: Number(m[2]), file: m[3].replace(/\\/g, '/').replace(/^\.\//, ''), kind: guessKind(m[4]), static: /^\s*static\b/.test(m[4]), text: m[4] }));
     }
     return res;
+  }
+
+  // 索引の行の文字が読めない（UTF-8 でないファイル）なら、そのファイルを文字コードを決めて読んだ行に差し替える
+  fixText(e) {
+    if (!e || !hasBadChars(e.text) || !e.file || !e.line) return e;
+    const lines = this.fileLines(e.file);
+    if (lines && lines[e.line - 1] != null) e.text = lines[e.line - 1];
+    return e;
   }
 
   // 索引にあるすべての名前（記号の検索のため。60 秒は覚えておく）
@@ -262,7 +307,7 @@ export class SourceRoot {
     // 「.」で始まるフォルダ（.history・.git などの写し）の中は、本物より後ろに
     const hidden = (f) => (/(^|\/)\.[^/]/.test(f) ? 1 : 0);
     defs.sort((a, b) => rank.get(a.name) - rank.get(b.name) || hidden(a.file) - hidden(b.file) || a.file.localeCompare(b.file) || a.line - b.line);
-    return { symbols: defs.slice(0, limit * 2).map((d) => ({ name: d.name, kind: d.kind, file: d.file, line: d.line, static: !!d.static, text: String(d.text || '').trim().slice(0, 200) })), how: kind, total: scored.length };
+    return { symbols: defs.slice(0, limit * 2).map((d) => this.fixText({ ...d })).map((d) => ({ name: d.name, kind: d.kind, file: d.file, line: d.line, static: !!d.static, text: String(d.text || '').trim().slice(0, 200) })), how: kind, total: scored.length };
   }
 
   // 名前の定義（索引から）。同じファイルのものを先に、関数を先に並べる。
@@ -480,7 +525,7 @@ export class SourceRoot {
 
   // tags に行番号が無く文の形だけあるときは、ファイルからその行を探す
   withLine(e) {
-    if (e.line || !e.pattern) return { name: e.name, file: e.file, line: e.line, kind: e.kind, static: e.static, text: e.pattern, ...(e.scope ? { scope: e.scope } : {}) };
+    if (e.line || !e.pattern) return this.fixText({ name: e.name, file: e.file, line: e.line, kind: e.kind, static: e.static, text: e.pattern, ...(e.scope ? { scope: e.scope } : {}) });
     let line = 0;
     try {
       const { text } = decodeSource(readFileSync(join(this.real, e.file)));
@@ -490,7 +535,7 @@ export class SourceRoot {
       /* 見つからなければ 0 */
     }
     e.line = line;
-    return { name: e.name, file: e.file, line, kind: e.kind, static: e.static, text: e.pattern, ...(e.scope ? { scope: e.scope } : {}) };
+    return this.fixText({ name: e.name, file: e.file, line, kind: e.kind, static: e.static, text: e.pattern, ...(e.scope ? { scope: e.scope } : {}) });
   }
 }
 

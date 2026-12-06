@@ -490,7 +490,7 @@ export class CodeView {
         buf = buf.slice(k + 1);
         if (!line) continue;
         const msg = JSON.parse(line);
-        if (msg.type === 'file') q.onFile({ path: msg.path, matches: msg.matches });
+        if (msg.type === 'file') q.onFile({ path: msg.path, matches: msg.matches, encoding: msg.encoding || '' });
         else if (msg.type === 'done') done = msg;
       }
     }

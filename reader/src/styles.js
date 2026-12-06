@@ -117,6 +117,7 @@ export const READER_CSS = `
 .cr-quick li .cr-qbtn-first ~ .cr-qremove { margin-left: 4px; }
 .cr-quick li .cr-qremove { margin-left: auto; flex: none; border: 0; background: none; color: var(--cr-muted); font: inherit; padding: 0 6px; border-radius: 3px; cursor: pointer; }
 .cr-quick li .cr-qremove:hover { color: var(--cr-fg); background: var(--cr-hover-row); }
+.cr-s-enc-badge { flex: none; font-size: 10px; line-height: 14px; padding: 0 5px; border-radius: 7px; border: 1px solid var(--cr-muted); color: var(--cr-muted); }
 .cr-crumbs .cr-pins-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 0 6px; }
 .cr-pin-4 { --cr-pin-c: var(--cr-pin-4); } .cr-pin-5 { --cr-pin-c: var(--cr-pin-5); } .cr-pin-6 { --cr-pin-c: var(--cr-pin-6); } .cr-pin-7 { --cr-pin-c: var(--cr-pin-7); }
 .cr-bm { background: var(--cr-bracket-match-bg); box-shadow: 0 0 0 1px var(--cr-bracket-match); }

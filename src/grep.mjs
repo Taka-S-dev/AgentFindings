@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
-import { decodeSource, MAX_SOURCE } from './source.mjs';
+import { decodeSource, looksBinary, MAX_SOURCE } from './source.mjs';
 
 const C_EXT = new Set(['.c', '.h', '.cc', '.cpp', '.cxx', '.hh', '.hpp', '.hxx', '.inl', '.y', '.l']);
 const BACKSLASH = String.fromCharCode(92);
@@ -210,14 +210,49 @@ export async function grep(root, opts, onFile, signal) {
     }
     return matches;
   };
-  const emit = (file, matches) => {
+  const seen = new Set();
+  // encoding: UTF-8 でないファイルの文字コード（画面が札にする）
+  const emit = (file, matches, encoding) => {
     if (!matches.length) return;
     state.files++;
     state.matches += matches.length;
-    onFile({ path: file, matches: withScopes(file, matches) });
+    seen.add(file);
+    onFile({ path: file, matches: withScopes(file, matches), ...(encoding ? { encoding } : {}) });
   };
-  if (await hasRg()) return { ...(await rgSearch(root, opts, emit, state, maxMatches, signal)), engine: 'rg' };
-  return { ...(await nodeSearch(root, opts, emit, state, maxMatches, signal)), engine: 'node' };
+  if (!(await hasRg())) return { ...(await nodeSearch(root, opts, emit, state, maxMatches, signal)), engine: 'node' };
+  const r = await rgSearch(root, opts, emit, state, maxMatches, signal);
+  // 文字コードが「自動」で、探す言葉に ASCII でない文字（日本語など）があるとき: rg は UTF-8 として探すので、
+  // Shift_JIS・EUC-JP のファイルの日本語には当たらない。その文字コードとしても探し直し、本当にその文字コードの
+  // ファイルの結果だけを足す（UTF-8 のファイルをほかの文字コードで読んで偶然当たったものは捨てる）
+  const auto = !opts.encoding || opts.encoding === 'auto';
+  if (auto && /[^\x00-\x7f]/.test(q) && !r.error && !state.capped && !(signal && signal.aborted)) {
+    for (const enc of ['shift_jis', 'euc-jp']) {
+      await rgSearch(root, { ...opts, encoding: enc }, (file, matches) => {
+        if (seen.has(file) || fileEncoding(root, file) !== enc) return;
+        emit(file, matches, enc);
+      }, state, maxMatches, signal);
+      if (state.capped || (signal && signal.aborted)) break;
+    }
+  }
+  return { ...r, matches: state.matches, files: state.files, capped: state.capped || r.capped, engine: 'rg' };
+}
+
+// ファイルの文字コード（読めなければ ''）
+function fileEncoding(root, file) {
+  try {
+    return decodeSource(readFileSync(join(root, file))).encoding;
+  } catch {
+    return '';
+  }
+}
+
+// 文字コードの名前から読み手を作る（分からないものは latin1）
+function decoderFor(enc) {
+  try {
+    return new TextDecoder(enc && !enc.startsWith('unknown') ? enc : 'windows-1252');
+  } catch {
+    return new TextDecoder('windows-1252');
+  }
 }
 
 function rgSearch(root, opts, emit, state, maxMatches, signal) {
@@ -262,14 +297,13 @@ function rgSearch(root, opts, emit, state, maxMatches, signal) {
           text = d.lines.text.replace(/\r?\n$/, '');
           ranges = d.submatches.map((s) => ({ start: byteToChar(d.lines.text, s.start), end: byteToChar(d.lines.text, s.end) }));
         } else {
-          // UTF-8 でない行: 指定の文字コードで読み直す（位置はおおよそ）
+          // UTF-8 でない行: 指定の文字コードか、その行から決めた文字コードで読む。ファイルにも印を付ける
           const bytes = Buffer.from(d.lines.bytes, 'base64');
-          text = (decoder || new TextDecoder('utf-8')).decode(bytes).replace(/\r?\n$/, '');
-          ranges = d.submatches.map((s) => {
-            const a = (decoder || new TextDecoder('utf-8')).decode(bytes.subarray(0, s.start)).length;
-            const b = (decoder || new TextDecoder('utf-8')).decode(bytes.subarray(0, s.end)).length;
-            return { start: a, end: b };
-          });
+          const enc = decoder ? '' : decodeSource(bytes).encoding;
+          const dec = decoder || decoderFor(enc);
+          if (enc) cur.encoding = enc;
+          text = dec.decode(bytes).replace(/\r?\n$/, '');
+          ranges = d.submatches.map((s) => ({ start: dec.decode(bytes.subarray(0, s.start)).length, end: dec.decode(bytes.subarray(0, s.end)).length }));
         }
         if (text.length > 1000) text = text.slice(0, 1000);
         cur.matches.push({ line: d.line_number, text, ranges });
@@ -279,7 +313,7 @@ function rgSearch(root, opts, emit, state, maxMatches, signal) {
           cur.matches = cur.matches.slice(0, Math.max(0, room));
           state.capped = true;
         }
-        emit(cur.path, cur.matches);
+        emit(cur.path, cur.matches, cur.encoding);
         cur = null;
         if (state.matches >= maxMatches) {
           state.capped = true;
@@ -370,8 +404,10 @@ async function nodeSearch(root, opts, emit, state, maxMatches, signal) {
       } catch {
         continue;
       }
-      if (buf.subarray(0, 8000).includes(0)) continue;
-      const text = opts.encoding && opts.encoding !== 'auto' ? new TextDecoder(opts.encoding).decode(buf) : decodeSource(buf).text;
+      if (looksBinary(buf)) continue;
+      const auto = !opts.encoding || opts.encoding === 'auto';
+      const got = auto ? decodeSource(buf) : { text: new TextDecoder(opts.encoding).decode(buf), encoding: '' };
+      const text = got.text;
       const lines = text.split(/\r?\n/);
       const matches = [];
       for (let i = 0; i < lines.length && matches.length < (opts.maxPerFile || 300); i++) {
@@ -387,7 +423,7 @@ async function nodeSearch(root, opts, emit, state, maxMatches, signal) {
         }
         if (ranges.length) matches.push({ line: i + 1, text: lines[i].slice(0, 1000), ranges });
       }
-      emit(rel, matches.slice(0, Math.max(0, maxMatches - state.matches)));
+      emit(rel, matches.slice(0, Math.max(0, maxMatches - state.matches)), got.encoding && got.encoding !== 'utf-8' ? got.encoding : '');
       // 大きな木でも、ほかの要求に応えられるように
       if (state.files % 50 === 0) await new Promise((r) => setImmediate(r));
     }
