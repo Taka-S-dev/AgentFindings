@@ -152,3 +152,89 @@ export class ColumnRulers {
     this.events.emit('change', {});
   }
 }
+
+// Line marks: lines marked quickly (bookmarks), across files. Each keeps the line's text, so the
+// mark can be put back on the same text when the file changed and the line moved.
+//
+//   const marks = new LineMarks(saved);   // [{ uri, line, text }]
+//   new CodeReader(host, { lineMarks: marks });
+export class LineMarks {
+  constructor(items = []) {
+    this.events = new Emitter((e) => console.error(e));
+    this.list = [];
+    this.set(items, true);
+  }
+
+  on(type, fn) {
+    return this.events.on(type, fn);
+  }
+
+  get items() {
+    return this.list.map((x) => ({ ...x }));
+  }
+
+  get size() {
+    return this.list.length;
+  }
+
+  find(uri, line) {
+    return this.list.find((m) => m.uri === uri && m.line === line) || null;
+  }
+
+  inFile(uri) {
+    return this.list.filter((m) => m.uri === uri).sort((a, b) => a.line - b.line);
+  }
+
+  // Mark the line, or unmark it. Returns true when it is now marked
+  toggle(uri, line, text = '') {
+    if (!uri || !Number.isInteger(line) || line < 1) return false;
+    if (this.find(uri, line)) {
+      this.remove(uri, line);
+      return false;
+    }
+    this.list.push({ uri, line, text: String(text).slice(0, 500) });
+    this._sort();
+    this.events.emit('change', {});
+    return true;
+  }
+
+  remove(uri, line) {
+    const n = this.list.length;
+    this.list = this.list.filter((m) => !(m.uri === uri && m.line === line));
+    if (this.list.length !== n) this.events.emit('change', {});
+  }
+
+  // Put a mark on another line (its text was found there after the file changed). Quiet: the
+  // reader that found it redraws by itself
+  move(mark, line) {
+    const m = this.list.find((x) => x.uri === mark.uri && x.line === mark.line);
+    if (!m || this.find(m.uri, line)) return;
+    m.line = line;
+    this._sort();
+    this.events.emit('moved', {});
+  }
+
+  // Remove all marks, or those of one file
+  clear(uri) {
+    const n = this.list.length;
+    this.list = uri ? this.list.filter((m) => m.uri !== uri) : [];
+    if (this.list.length !== n) this.events.emit('change', {});
+  }
+
+  set(items, quiet) {
+    const next = [];
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || typeof it.uri !== 'string' || !it.uri || !Number.isInteger(it.line) || it.line < 1) continue;
+      if (next.some((x) => x.uri === it.uri && x.line === it.line)) continue;
+      next.push({ uri: it.uri, line: it.line, text: typeof it.text === 'string' ? it.text.slice(0, 500) : '' });
+    }
+    const old = JSON.stringify(this.list);
+    this.list = next;
+    this._sort();
+    if (!quiet && JSON.stringify(this.list) !== old) this.events.emit('change', {});
+  }
+
+  _sort() {
+    this.list.sort((a, b) => a.uri.localeCompare(b.uri) || a.line - b.line);
+  }
+}

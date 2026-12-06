@@ -29,6 +29,7 @@ export const READER_CSS = `
   --cr-line-highlight: rgba(255, 255, 255, 0.045); --cr-selection: rgba(38, 79, 120, 0.85); --cr-selection-inactive: rgba(58, 61, 65, 0.9);
   --cr-find-bg: rgba(234, 92, 0, 0.33); --cr-find-current-bg: rgba(81, 92, 106, 0.9); --cr-find-current-border: #f8b26a;
   --cr-occ-bg: rgba(87, 87, 87, 0.72); --cr-bracket-match-bg: rgba(0, 100, 0, 0.12); --cr-bracket-match: #888;
+  --cr-mark-line: #e0b23c; --cr-mark-bg: rgba(224, 178, 60, 0.16);
   --cr-pin-0: #e0b23c; --cr-pin-1: #4fc1ff; --cr-pin-2: #c586f0; --cr-pin-3: #6fcf6f; --cr-pin-4: #f07f7f; --cr-pin-5: #40d0c0; --cr-pin-6: #f0a050; --cr-pin-7: #8fa8ff; --cr-pin-alpha: 0.28;
   --cr-caret: #aeafad; --cr-link: #4e94ce; --cr-guide: rgba(255, 255, 255, 0.07); --cr-guide-active: rgba(255, 255, 255, 0.22);
   --cr-widget-bg: #25272c; --cr-widget-border: #3c3f45; --cr-widget-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -48,6 +49,7 @@ export const READER_CSS = `
   --cr-line-highlight: rgba(0, 0, 0, 0.04); --cr-selection: #add6ff; --cr-selection-inactive: #e5ebf1;
   --cr-find-bg: rgba(234, 92, 0, 0.25); --cr-find-current-bg: #a8ac94; --cr-find-current-border: #b6720b;
   --cr-occ-bg: rgba(87, 87, 87, 0.18); --cr-bracket-match-bg: rgba(0, 100, 0, 0.1); --cr-bracket-match: #b9b9b9;
+  --cr-mark-line: #b88a00; --cr-mark-bg: rgba(255, 200, 40, 0.22);
   --cr-pin-0: #b88a00; --cr-pin-1: #0a7fd1; --cr-pin-2: #9b45c9; --cr-pin-3: #2f8f2f; --cr-pin-4: #d03c3c; --cr-pin-5: #0f938a; --cr-pin-6: #c76a00; --cr-pin-7: #4a62d8; --cr-pin-alpha: 0.2;
   --cr-caret: #000; --cr-link: #0066bf; --cr-guide: rgba(0, 0, 0, 0.08); --cr-guide-active: rgba(0, 0, 0, 0.28);
   --cr-widget-bg: #f8f8f8; --cr-widget-border: #c8c8c8; --cr-widget-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
@@ -108,6 +110,12 @@ export const READER_CSS = `
 .cr-find { background: var(--cr-find-bg); }
 .cr-find-current { background: var(--cr-find-current-bg); box-shadow: 0 0 0 1px var(--cr-find-current-border); }
 .cr-occ { background: var(--cr-occ-bg); border-radius: 2px; }
+/* Marked lines (bookmarks): a tinted row and a bar in the gutter */
+.cr-line.cr-line-marked { background: var(--cr-mark-bg); }
+.cr-line.cr-line-marked .cr-stripe { background: var(--cr-mark-line); }
+.cr-crumbs .cr-marks-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 0 6px; }
+.cr-crumbs .cr-marks-chip.cr-chip-first { margin-left: auto; }
+.cr-mark-dot { display: inline-block; width: 8px; height: 8px; transform: rotate(45deg); background: var(--cr-mark-line); }
 /* Pinned word highlights: a tinted background and an underline in the word's color */
 .cr-pin { --cr-pin-c: var(--cr-pin-0); background: color-mix(in srgb, var(--cr-pin-c) calc(var(--cr-pin-alpha) * 100%), transparent); box-shadow: inset 0 -2px 0 var(--cr-pin-c); border-radius: 2px; }
 .cr-pin-1 { --cr-pin-c: var(--cr-pin-1); } .cr-pin-2 { --cr-pin-c: var(--cr-pin-2); } .cr-pin-3 { --cr-pin-c: var(--cr-pin-3); }

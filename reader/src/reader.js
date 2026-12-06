@@ -26,7 +26,7 @@ import { PeekWidget } from './peek.js';
 import { ScrollBar } from './scrollbar.js';
 import { FlashJump } from './flash.js';
 import { DEFAULT_KEYS, VIM_KEYS, registerDefaultCommands } from './commands.js';
-import { WordHighlights, ColumnRulers, HIGHLIGHT_COLORS } from './highlights.js';
+import { WordHighlights, ColumnRulers, LineMarks, HIGHLIGHT_COLORS } from './highlights.js';
 
 const DEFAULTS = {
   theme: 'dark',
@@ -59,6 +59,8 @@ const DEFAULTS = {
   wordHighlights: null,
   // Vertical lines kept at chosen indent levels (a ColumnRulers), shared like wordHighlights
   columnRulers: null,
+  // Lines marked quickly (a LineMarks), across files, shared like wordHighlights
+  lineMarks: null,
 };
 
 let readerSeq = 0;
@@ -91,6 +93,7 @@ export class CodeReader {
     this.occurrences = [];
     this.pinMatches = [];
     this.pinByLine = null;
+    this.markedLines = new Set();
     this.bracketMatch = null;
     this.linkRange = null;
     this.activeGuide = null;
@@ -131,6 +134,8 @@ export class CodeReader {
     this.disposables.push(this.wordHighlights.on('change', () => this._updatePins()));
     this.columnRulers = this.options.columnRulers || (this.parent && this.parent.columnRulers) || new ColumnRulers();
     this.disposables.push(this.columnRulers.on('change', () => this._bump()));
+    this.lineMarks = this.options.lineMarks || (this.parent && this.parent.lineMarks) || new LineMarks();
+    this.disposables.push(this.lineMarks.on('change', () => this._updateLineMarks()));
     if (options.text != null) this.setDocument(options.text, { uri: options.uri, language: options.language });
     else this._renderEmpty();
   }
@@ -234,6 +239,7 @@ export class CodeReader {
     this.searchHits = { matches: [], current: -1 };
     this.occurrences = [];
     this._updatePins(true);
+    this._updateLineMarks(true);
     this.bracketMatch = null;
     this.linkRange = null;
     this.hover.hide(true);
@@ -1127,6 +1133,7 @@ export class CodeReader {
     if (!sticky && empty && s.head.line === line) cls.push('cr-current');
     for (const d of decos) if (d.className) cls.push(d.className);
     if (this._flash && this._flash.line === line && !sticky) cls.push('cr-flash');
+    if (!sticky && this.markedLines.has(line)) cls.push('cr-line-marked');
     const row = el('div', { class: cls.join(' '), dataset: { line: String(line) } });
     row.style.height = `${this.lineHeight}px`;
     // gutter
@@ -1420,6 +1427,11 @@ export class CodeReader {
       const next = el('button', { class: 'cr-nav cr-pins-step', title: `${this.t('highlightNext')} (F8)`, 'aria-label': this.t('highlightNext'), onclick: () => this.nextHighlight(null, 1) }, '↓');
       c.append(chip, prev, next);
     }
+    // Marked lines: a button with their number; it opens the list
+    const lm = this.lineMarks;
+    if (lm && lm.size) {
+      c.appendChild(el('button', { class: `cr-marks-chip${wh && wh.size ? '' : ' cr-chip-first'}`, title: `${this.t('lineMarksTitle', lm.size)}\n${this.t('lineMarksNav')}`, onclick: () => this.manageLineMarks() }, el('span', { class: 'cr-mark-dot' }), String(lm.size)));
+    }
     const key = scopes.map((s) => s.start).join(',');
     if (key !== this._scopeKey) {
       this._scopeKey = key;
@@ -1665,6 +1677,12 @@ export class CodeReader {
       if (dev.defaultPrevented) return;
     }
     if (p.area === 'gutter') {
+      // Alt+click on the gutter marks the line, or unmarks it
+      if (ev.altKey) {
+        ev.preventDefault();
+        this.toggleLineMark(p.pos.line);
+        return;
+      }
       const gev = this.emit('gutterClick', { line: p.pos.line, decorations: this.decorationsAt(p.pos.line), originalEvent: ev });
       if (gev.defaultPrevented) return;
       // Select whole lines from the gutter
@@ -1990,6 +2008,79 @@ export class CodeReader {
     // 一覧から動かすときは、一覧の行に何番目かが出るので、知らせは出さない
     if (!opts.quiet) this.showMessage(`${m.text}  ${same.indexOf(m) + 1}/${same.length}`);
     return true;
+  }
+
+  // ---- line marks
+
+  // Which lines of this file are marked. A mark whose text is no longer on its line goes to the nearest
+  // line with that text (the file changed); one with no such line stays where it was
+  _updateLineMarks(quiet) {
+    const had = this.markedLines.size;
+    this.markedLines = new Set();
+    if (this.doc && this.lineMarks) {
+      for (const m of this.lineMarks.inFile(this.doc.uri)) {
+        let line = Math.min(m.line, this.doc.lineCount);
+        const same = (l) => m.text && this.doc.getLine(l).trim() === m.text.trim();
+        if (m.text && !same(line)) {
+          for (let d = 1; d <= 300; d++) {
+            if (line - d >= 1 && same(line - d)) { line -= d; break; }
+            if (line + d <= this.doc.lineCount && same(line + d)) { line += d; break; }
+          }
+          if (line !== m.line && same(line)) this.lineMarks.move(m, line);
+        }
+        this.markedLines.add(line);
+      }
+    }
+    if (quiet) return;
+    this._updateCrumbs();
+    if (!had && !this.markedLines.size) return;
+    this._bump();
+    if (this.scrollbar) this.scrollbar.invalidate();
+  }
+
+  // Mark the line (the cursor's by default), or unmark it
+  toggleLineMark(line = this.sel.head.line) {
+    if (!this.doc) return false;
+    return this.lineMarks.toggle(this.doc.uri, line, this.doc.getLine(line));
+  }
+
+  // Go to the next (dir 1) or previous (dir -1) marked line of this file, wrapping around
+  nextLineMark(dir = 1) {
+    const lines = [...this.markedLines].sort((a, b) => a - b);
+    if (!lines.length) {
+      this.showMessage(this.t(this.lineMarks.size ? 'lineMarksNoneHere' : 'lineMarksEmpty'));
+      return false;
+    }
+    const h = this.sel.head.line;
+    const to = dir > 0 ? lines.find((l) => l > h) ?? lines[0] : [...lines].reverse().find((l) => l < h) ?? lines[lines.length - 1];
+    this.navigate({ line: to, ch: 0 }, { reason: 'mark' });
+    this.showMessage(`◆ ${lines.indexOf(to) + 1}/${lines.length}`);
+    return true;
+  }
+
+  // The list of marked lines in every file: Enter goes there, Delete or × removes one (the list stays
+  // open), and the last rows remove those of this file or all
+  manageLineMarks() {
+    const lm = this.lineMarks;
+    this.quick.show({
+      placeholder: this.t('lineMarksPlaceholder'),
+      emptyText: this.t('lineMarksEmpty'),
+      items: () => {
+        const out = lm.list.map((m) => ({ label: `${m.uri.split('/').pop()}:${m.line}`, detail: (m.text || '').trim().slice(0, 120), title: `${m.uri}:${m.line}`, mark: m, removable: true, kindShort: '◆' }));
+        const here = this.doc ? lm.inFile(this.doc.uri).length : 0;
+        if (here && here < lm.size) out.push({ label: this.t('clearLineMarksHere', here), clearHere: true });
+        if (lm.size > 1) out.push({ label: this.t('clearLineMarks', lm.size), clearAll: true });
+        return out;
+      },
+      preview: (it) => (it.mark ? { uri: it.mark.uri, line: it.mark.line } : null),
+      onDelete: (it) => lm.remove(it.mark.uri, it.mark.line),
+      onAccept: (it) => {
+        if (!it) return;
+        if (it.clearHere) lm.clear(this.doc.uri);
+        else if (it.clearAll) lm.clear();
+        else if (it.mark) this.navigate({ uri: it.mark.uri, line: it.mark.line, ch: 0 }, { reason: 'mark' });
+      },
+    });
   }
 
   // The word at the cursor, or the selected text on one line: what to pin. null if nothing

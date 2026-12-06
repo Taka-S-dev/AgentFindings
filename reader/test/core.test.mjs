@@ -428,3 +428,26 @@ test('ColumnRulers: toggle a level with the next free color, keep them sorted, r
   assert.equal(r.size, 0);
   assert.equal(n, 4);
 });
+
+test('LineMarks: toggle a line with its text, list by file, move a mark, clear one file or all', async () => {
+  const { LineMarks } = await import('../src/highlights.js');
+  const m = new LineMarks([{ uri: 'b.c', line: 3, text: 'x' }, { uri: 'a.c', line: 0 }, { uri: 'b.c', line: 3 }]);
+  assert.deepEqual(m.items, [{ uri: 'b.c', line: 3, text: 'x' }], 'bad and repeated marks are dropped');
+  let changes = 0;
+  let moves = 0;
+  m.on('change', () => changes++);
+  m.on('moved', () => moves++);
+  assert.equal(m.toggle('a.c', 10, 'if (n == 0)'), true);
+  assert.equal(m.toggle('a.c', 2, 'int x;'), true);
+  assert.deepEqual(m.inFile('a.c').map((x) => x.line), [2, 10]);
+  assert.deepEqual(m.items.map((x) => x.uri), ['a.c', 'a.c', 'b.c'], 'sorted by file, then line');
+  m.move(m.find('a.c', 10), 12);
+  assert.ok(m.find('a.c', 12) && !m.find('a.c', 10));
+  assert.equal(moves, 1);
+  assert.equal(m.toggle('a.c', 2), false, 'toggling a marked line removes it');
+  m.clear('a.c');
+  assert.deepEqual(m.items.map((x) => x.uri), ['b.c']);
+  m.clear();
+  assert.equal(m.size, 0);
+  assert.equal(changes, 5);
+});

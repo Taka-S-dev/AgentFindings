@@ -367,6 +367,35 @@ export async function run(outDir) {
       return { level, want, rows, lines, after: document.querySelectorAll('.cr-ruler').length };
     })()`);
     check('Ctrl+K Ctrl+V draws a vertical line at the indent level of the line on every drawn line, and removes it again', ruler.level === ruler.want && ruler.want >= 1 && ruler.lines >= ruler.rows && ruler.rows > 5 && ruler.after === 0, JSON.stringify(ruler));
+
+    // Line marks (Ctrl+K Ctrl+M, Alt+click on the gutter): tinted rows, F2 steps, the list removes them
+    const lmarks = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      r.lineMarks.clear();
+      for (const l of [3, 8]) {
+        r.setSelection({ line: l, ch: 0 });
+        r.runCommand('toggleLineMark');
+      }
+      await wait(150);
+      const rows = [...document.querySelectorAll('.cr-line.cr-line-marked')].map((x) => Number(x.dataset.line));
+      r.setSelection({ line: 1, ch: 0 });
+      r.runCommand('nextLineMark');
+      const first = r.getCursor().line;
+      r.runCommand('nextLineMark');
+      const second = r.getCursor().line;
+      r.manageLineMarks();
+      await wait(150);
+      const listed = document.querySelectorAll('.cr-quick li .cr-qremove').length;
+      document.querySelector('.cr-quick input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+      await wait(150);
+      const left = r.lineMarks.size;
+      document.querySelector('.cr-quick input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      r.lineMarks.clear();
+      await wait(100);
+      return { rows, first, second, listed, left, cleared: document.querySelectorAll('.cr-line-marked').length };
+    })()`);
+    check('Ctrl+K Ctrl+M marks lines, F2 steps through them, and the list removes one with Delete', lmarks.rows.join() === '3,8' && lmarks.first === 3 && lmarks.second === 8 && lmarks.listed === 2 && lmarks.left === 1 && lmarks.cleared === 0, JSON.stringify(lmarks));
     await evaluate('window.reader.setKeymap("default")');
 
     // Occurrences of the word at the cursor

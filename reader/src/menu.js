@@ -10,7 +10,7 @@
 
 import { el } from './dom.js';
 
-export const MENU_GROUPS = ['navigation', 'open', 'highlight', 'ruler', 'clipboard', 'other', 'more'];
+export const MENU_GROUPS = ['navigation', 'open', 'highlight', 'mark', 'ruler', 'clipboard', 'other', 'more'];
 
 // Place a menu in the window (not inside the reader, which may be short and clip it): below and to
 // the right of (x, y) when it fits, else above or to the left (altX(width) gives the left side to use);
@@ -62,6 +62,11 @@ export class ContextMenu {
     }
     items.push({ label: r.t('manageHighlights'), command: 'manageHighlights', group: 'highlight' });
     if (r.wordHighlights.size) items.push({ label: r.t('clearHighlights', r.wordHighlights.size), command: 'clearWordHighlights', group: 'highlight' });
+    // A mark on this line (a bookmark), the list of marks, removing them all
+    const marked = !!r.lineMarks.find(r.uri, pos.line);
+    items.push({ label: r.t(marked ? 'removeLineMark' : 'addLineMark'), command: 'toggleLineMark', group: 'mark' });
+    items.push({ label: r.t('manageLineMarks'), command: 'manageLineMarks', group: 'mark' });
+    if (r.lineMarks.size) items.push({ label: r.t('clearLineMarks', r.lineMarks.size), command: 'clearLineMarks', group: 'mark' });
     // A vertical line at the indent level here (0 = the left edge, 1 = one indent, ...)
     const level = r.rulerLevelAt();
     items.push({ label: r.t(r.columnRulers.has(level) ? 'removeRuler' : 'addRuler', level), command: 'toggleColumnRuler', group: 'ruler' });

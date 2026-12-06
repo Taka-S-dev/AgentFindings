@@ -44,7 +44,7 @@ export const ORDER = [
 
 export const PUBLIC = [
   'CodeReader', 'dedupeLocations', 'registerLanguage', 'getLanguage', 'detectLanguage', 'languageIds',
-  'TextDocument', 'cmpPos', 'Disposable', 'ReaderEvent', 'Emitter', 'WordHighlights', 'ColumnRulers', 'HIGHLIGHT_COLORS',
+  'TextDocument', 'cmpPos', 'Disposable', 'ReaderEvent', 'Emitter', 'WordHighlights', 'ColumnRulers', 'LineMarks', 'HIGHLIGHT_COLORS',
   'compileLanguage', 'tokenizeLine', 'LineTokenizer', 'tokenClass', 'BUILTIN_LANGUAGES',
   'MESSAGES_EN', 'MESSAGES_JA', 'format', 'parseBinding', 'eventStroke', 'Keymap', 'Commands',
   'DEFAULT_KEYS', 'VIM_KEYS', 'fuzzyMatch', 'fuzzyFilter', 'parseMarkdown', 'READER_CSS', 'installStyles',

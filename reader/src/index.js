@@ -3,7 +3,7 @@
 export { CodeReader, dedupeLocations, registerLanguage, getLanguage, detectLanguage, languageIds } from './reader.js';
 export { TextDocument, cmpPos } from './text.js';
 export { Disposable, ReaderEvent, Emitter } from './events.js';
-export { WordHighlights, ColumnRulers, HIGHLIGHT_COLORS } from './highlights.js';
+export { WordHighlights, ColumnRulers, LineMarks, HIGHLIGHT_COLORS } from './highlights.js';
 export { compileLanguage, tokenizeLine, LineTokenizer, tokenClass } from './monarch.js';
 export { BUILTIN_LANGUAGES } from './languages.js';
 export { MESSAGES_EN, MESSAGES_JA, format } from './i18n.js';

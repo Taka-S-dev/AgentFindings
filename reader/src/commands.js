@@ -44,6 +44,10 @@ export const DEFAULT_KEYS = {
   'Mod+K Mod+H': 'toggleWordHighlight',
   'Mod+K Mod+Shift+H': 'manageHighlights',
   'Mod+K Mod+V': 'toggleColumnRuler',
+  'Mod+K Mod+M': 'toggleLineMark',
+  'Mod+K Mod+Shift+M': 'manageLineMarks',
+  F2: 'nextLineMark',
+  'Shift+F2': 'prevLineMark',
   F8: 'nextHighlight',
   'Shift+F8': 'prevHighlight',
   'Ctrl+;': 'flash',
@@ -285,6 +289,12 @@ export function registerDefaultCommands(r) {
   // A vertical line kept at the indent level of the cursor (to follow nested branches), or removed
   c.register('toggleColumnRuler', () => r.toggleColumnRuler());
   c.register('clearColumnRulers', () => r.columnRulers.clear());
+  // Line marks (bookmarks): mark the cursor's line, list them, step through them, remove them
+  c.register('toggleLineMark', () => r.toggleLineMark());
+  c.register('manageLineMarks', () => r.manageLineMarks());
+  c.register('nextLineMark', () => r.nextLineMark(1));
+  c.register('prevLineMark', () => r.nextLineMark(-1));
+  c.register('clearLineMarks', () => r.lineMarks.clear());
   c.register('nextHighlight', () => r.nextHighlight(null, 1));
   c.register('prevHighlight', () => r.nextHighlight(null, -1));
   c.register('goBack', () => r.goBack());

@@ -12,7 +12,7 @@ import { h, sv, clearEl, toast, uiIcon } from './dom.js';
 import { CLAIM_STATUS } from '../core/investigation.js';
 import { claimLabel } from './views.js';
 import { richText } from './explain.js';
-import { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA, WordHighlights, ColumnRulers } from '../reader/src/index.js';
+import { CodeReader, FileExplorer, SearchView, CallTree, MESSAGES_JA, WordHighlights, ColumnRulers, LineMarks } from '../reader/src/index.js';
 
 // 色で固定した単語。画面のすべてのコードの欄（ピーク・固定したコード・探す欄のプレビューも）で 1 つを共有し、
 // 覚えておく。別の窓で変えたら、こちらにも映す
@@ -59,6 +59,31 @@ export function columnRulersFor(app) {
   });
   app.columnRulers = rulers;
   return rulers;
+}
+
+// 行の印（雑に付けるブックマーク）。すべてのファイルの印を 1 つで共有し、覚える。ずれて付け直したときも覚える
+const MARKS_KEY = 'agentfindings.lineMarks';
+export function lineMarksFor(app) {
+  if (app.lineMarks) return app.lineMarks;
+  const load = () => {
+    try {
+      return JSON.parse(localStorage.getItem(MARKS_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  };
+  const marks = new LineMarks(load());
+  const save = () => {
+    const v = JSON.stringify(marks.items);
+    if (localStorage.getItem(MARKS_KEY) !== v) localStorage.setItem(MARKS_KEY, v);
+  };
+  marks.on('change', save);
+  marks.on('moved', save);
+  window.addEventListener('storage', (e) => {
+    if (e.key === MARKS_KEY) marks.set(load());
+  });
+  app.lineMarks = marks;
+  return marks;
 }
 
 const CONF_SHORT = { high: 'high', medium: 'medium', low: 'low' };
@@ -164,6 +189,7 @@ export class CodeView {
       ariaLabel: 'コード',
       wordHighlights: wordHighlightsFor(this.app),
       columnRulers: columnRulersFor(this.app),
+      lineMarks: lineMarksFor(this.app),
       // Vim の操作（hjkl・gg・/・s で一気に飛ぶ など）。既定で有効、帯のボタンで切り替え
       keymap: localStorage.getItem('agentfindings.keymap') || 'vim',
       fontSize: codeFontSize(),

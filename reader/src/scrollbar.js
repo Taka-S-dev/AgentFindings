@@ -73,6 +73,11 @@ export class ScrollBar {
       if (!pinColor[m.color]) pinColor[m.color] = cs.getPropertyValue(`--cr-pin-${m.color}`).trim() || '#c8a';
       mark(m.line, pinColor[m.color], 'left', 2);
     }
+    // Marked lines, across the whole width
+    if (r.markedLines && r.markedLines.size) {
+      const mc = cs.getPropertyValue('--cr-mark-line').trim() || '#e0b23c';
+      for (const l of r.markedLines) mark(l, mc, 'full', 3);
+    }
     const occ = cs.getPropertyValue('--cr-gutter-fg').trim() || '#888';
     for (const m of r.occurrences) mark(m.line, occ, 'center', 2);
     const find = cs.getPropertyValue('--cr-find-current-border').trim() || '#f8b26a';
