@@ -22,6 +22,7 @@ const FILE_FONT = `11.5px ${MONO}`;
 // これより小さい倍率では関数の名前が 10px を切って読めない。全体に合わせるときもこれより縮めない
 export const READABLE_K = 0.72;
 const PILL_FONT = `600 10px ${UI_FONT}`;
+const XMOD_FONT = `700 12px ${UI_FONT}`;
 const POINTER_KINDS = new Set(['pointer', 'table', 'callback']);
 
 export function confClass(e) {
@@ -125,6 +126,34 @@ export function edgeMarks(e) {
   return marks;
 }
 
+// フォルダの帯の名前（関数のファイルのフォルダ）。帯が多すぎると読めないので、多ければ上の段のフォルダにまとめる
+// 場所の分からない関数ポインタのメンバーは、そこへ関数を入れている所（線の根拠の行）のフォルダに置く。
+// 定義の見つからない関数（memmove など）は根拠の行が呼ぶ側のファイルなので、「場所が分からない」のまま
+export function laneKeys(nodes, max = 12, edges = []) {
+  const fileOf = new Map();
+  for (const n of nodes) {
+    if (n.file || n.kind !== 'member') continue;
+    const count = new Map();
+    for (const e of edges) {
+      if (e.from !== n.id && e.to !== n.id) continue;
+      for (const ev of e.evidence || []) if (ev.file) count.set(ev.file, (count.get(ev.file) || 0) + 1);
+    }
+    const best = [...count].sort((a, b) => b[1] - a[1])[0];
+    if (best) fileOf.set(n.id, best[0]);
+  }
+  const dirOf = (n, depth) => {
+    const file = n.file || fileOf.get(n.id) || '';
+    const parts = file.split('/').slice(0, -1);
+    if (!file) return '';
+    return (depth ? parts.slice(0, depth) : parts).join('/') || '.';
+  };
+  for (const depth of [0, 3, 2, 1]) {
+    const m = new Map(nodes.map((n) => [n.id, dirOf(n, depth)]));
+    if (new Set(m.values()).size <= max || depth === 1) return m;
+  }
+  return new Map();
+}
+
 export class GraphView {
   constructor(wrap, handlers) {
     this.wrap = wrap;
@@ -139,6 +168,9 @@ export class GraphView {
     this.svg.append(this.defs, this.viewport);
     this.makeMarkers();
     wrap.appendChild(this.svg);
+    // フォルダの帯の見出し。図の左端（縦向きなら上端）に止めて、帯に合わせて動かす（文字の大きさは変えない）
+    this.laneHeads = h('div', { class: 'lane-heads', hidden: true, 'aria-hidden': 'true' });
+    wrap.appendChild(this.laneHeads);
     this.bindPanZoom();
     // 欄の大きさが変わっても、見ていた所を真ん中に残す（窓を狭めたら図が端に寄って消える、を防ぐ）
     if (typeof ResizeObserver !== 'undefined') {
@@ -230,6 +262,30 @@ export class GraphView {
       this.wrap.style.backgroundSize = `${s.toFixed(2)}px ${s.toFixed(2)}px`;
       this.wrap.style.backgroundPosition = `${this.tx.toFixed(1)}px ${this.ty.toFixed(1)}px`;
     }
+    this.placeLaneHeads();
+  }
+
+  // 帯の見出しを、いまの倍率と位置で帯に合わせる
+  placeLaneHeads() {
+    const info = this.laneInfo;
+    const box = this.laneHeads;
+    if (!box) return;
+    box.hidden = !info;
+    if (!info) return;
+    box.classList.toggle('vertical', info.vertical);
+    const view = info.vertical ? this.wrap.clientWidth : this.wrap.clientHeight;
+    for (const { el, lane } of info.heads) {
+      // 帯の見えている部分に合わせる（帯の頭が画面の外でも、見出しは見えている所の頭に残す）
+      const a = (info.vertical ? this.tx : this.ty) + lane.start * this.k;
+      const b = a + lane.size * this.k;
+      const start = Math.max(a, 0);
+      const size = Math.max(0, Math.min(b, view) - start);
+      el.hidden = size <= 0;
+      if (info.vertical) Object.assign(el.style, { left: `${start.toFixed(1)}px`, width: `${size.toFixed(1)}px`, top: '', height: '' });
+      else Object.assign(el.style, { top: `${start.toFixed(1)}px`, height: `${size.toFixed(1)}px`, left: '', width: '' });
+      // 帯が細すぎるときは、名前を詰めて線だけにする
+      el.classList.toggle('thin', size < 20);
+    }
   }
 
   // fit() にしたときの倍率
@@ -289,16 +345,43 @@ export class GraphView {
     const vertical = opts.dir === 'TB';
     clearEl(this.viewport);
     const meas = new Map(nodes.map((n) => [n.id, measureNode(n)]));
+    // フォルダの帯（モジュールの区切り）。2 つ以上のフォルダにまたがるときだけ
+    const lanes = opts.lanes ? laneKeys(nodes, 12, edges) : null;
     const lay = layoutGraph(
       nodes.map((n) => ({ id: n.id, w: meas.get(n.id).w, h: meas.get(n.id).h })),
       edges.map((e) => ({ id: e.id, from: e.from, to: e.to })),
-      { dir: opts.dir, rankSep: 110, nodeSep: 22 }
+      { dir: opts.dir, rankSep: 110, nodeSep: 22, lanes }
     );
     this.layout = lay;
+    const gLanes = sv('g', { class: 'lanes' });
     const gEdges = sv('g', { class: 'edges' });
     const gStubs = sv('g', { class: 'stubs' });
     const gNodes = sv('g', { class: 'nodes' });
-    this.viewport.append(gEdges, gStubs, gNodes);
+    this.viewport.append(gLanes, gEdges, gStubs, gNodes);
+    const laneOn = lay.lanes && lay.lanes.length > 1;
+    clearEl(this.laneHeads);
+    this.laneInfo = laneOn ? { vertical, heads: [] } : null;
+    const laneColor = new Map();
+    if (laneOn) {
+      const pad = 60;
+      lay.lanes.forEach((l, i) => {
+        const label = l.key === '' ? '場所が分からない関数' : l.key === '.' ? '（ルート）' : `${l.key}/`;
+        // 帯ごとの色（見出しの線と、帯の端の線を同じ色にして、どの帯の見出しか分かるように）
+        const color = l.key === '' ? 'var(--dim)' : `hsl(${(i * 67 + 200) % 360} 55% 60%)`;
+        const head = h('div', { class: `lane-head${l.key === '' ? ' unknown' : ''}`, title: `フォルダ ${label}` },
+          h('span', { class: 'lane-icon' }), h('span', { class: 'lane-name' }, label));
+        // CSS の変数は style にまとめて入れても効かないので、setProperty で入れる
+        head.style.setProperty('--lane-c', color);
+        laneColor.set(l.key, color);
+        this.laneHeads.appendChild(head);
+        this.laneInfo.heads.push({ el: head, lane: l });
+        const rect = vertical
+          ? { x: l.start, y: -pad, width: l.size, height: lay.height + pad * 2 }
+          : { x: -pad, y: l.start, width: lay.width + pad * 2, height: l.size };
+        const g = sv('g', { class: `lane${i % 2 ? ' alt' : ''}`, 'data-lane': l.key }, sv('rect', { ...rect, rx: 6 }), sv('title', null, `フォルダ ${label}（このフォルダの関数をこの帯に並べた）`));
+        gLanes.appendChild(g);
+      });
+    }
     this.nodeEls = new Map();
     this.edgeEls = new Map();
 
@@ -334,6 +417,24 @@ export class GraphView {
             sv('text', { x: mxx + 4, y: my + 14 }, m.t))
         );
         mxx += w + 3;
+      }
+      // フォルダをまたぐ呼び出し（別のモジュールへ移る所）: 行き先の手前に、移った先のフォルダを出す
+      // どちらかの場所が分からない線（構造体のメンバーへの登録など）は、移ったとは言えないので付けない
+      if (laneOn && lanes.get(e.from) && lanes.get(e.to) && lanes.get(e.from) !== lanes.get(e.to) && p.points.length > 1) {
+        g.classList.add('xmod');
+        const to = lanes.get(e.to);
+        const t = `→ ${to === '.' ? '（ルート）' : to.split('/').slice(-2).join('/')}`;
+        const [ex, ey] = p.points[p.points.length - 1];
+        const tw = textWidth(t, XMOD_FONT) + 14;
+        const [tx, ty] = vertical ? [ex + 8, ey - 30] : [ex - tw - 10, ey - 24];
+        // 札は行き先の帯と同じ色（左の見出しと同じ色で、どの帯へ移ったか分かる）
+        const tag = sv('g', { class: 'xmod-tag' },
+          sv('rect', { x: tx, y: ty, width: tw, height: 18, rx: 9 }),
+          sv('text', { x: tx + 7, y: ty + 13 }, t));
+        if (laneColor.has(to)) tag.style.setProperty('--lane-c', laneColor.get(to));
+        g.appendChild(tag);
+        title.textContent += `
+フォルダをまたぐ: ${lanes.get(e.from)} → ${to}`;
       }
       if (opts.labels && e.evidence.some((ev) => ev.when && ev.when.length)) {
         const when = e.evidence.find((ev) => ev.when && ev.when.length).when;

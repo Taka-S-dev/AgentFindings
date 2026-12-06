@@ -199,3 +199,38 @@ test('自分で確かめたほうがいい所を重い順に出す', () => {
   const withReview = buildModel([...ex('demo'), review]);
   assert.ok(withReview.attention.some((a) => /人が「違う」と付けた主張 c1/.test(a.text)));
 });
+
+test('フォルダの帯: 関数を帯の中に並べ、早く出る帯を先に。帯をまたぐ長い線の曲がり点も帯から出ない', () => {
+  const nodes = ['a', 'b', 'c', 'd', 'e', 'x'].map((id) => ({ id, w: 120, h: 40 }));
+  const edges = [['a', 'b'], ['b', 'c'], ['c', 'd'], ['a', 'e'], ['e', 'd'], ['a', 'd'], ['x', 'd']].map(([from, to], i) => ({ id: `e${i}`, from, to }));
+  const lanes = new Map([['a', 'ssl'], ['b', 'ssl'], ['c', 'ssl/record'], ['d', 'crypto/bio'], ['e', 'ssl/record'], ['x', '']]);
+  for (const dir of ['LR', 'TB']) {
+    const r = layoutGraph(nodes, edges, { dir, lanes });
+    assert.deepEqual(r.lanes.map((l) => l.key), ['ssl', 'ssl/record', 'crypto/bio', ''], `${dir}: 入口の帯が先、場所の分からない帯は最後`);
+    const span = (p) => (dir === 'LR' ? [p.y, p.y + p.h] : [p.x, p.x + p.w]);
+    for (const [id, p] of r.nodes) {
+      const l = r.lanes.find((x) => x.key === lanes.get(id));
+      const [a, b] = span(p);
+      assert.ok(a >= l.start && b <= l.start + l.size, `${dir}: ${id} は自分の帯の中`);
+    }
+    for (const [, p] of r.edges) for (const q of p.points) assert.ok(q[dir === 'LR' ? 1 : 0] >= 0 && q[dir === 'LR' ? 1 : 0] <= (dir === 'LR' ? r.height : r.width), `${dir}: 線は帯の並びの外へ出ない`);
+  }
+  assert.deepEqual(layoutGraph(nodes, edges, { lanes: new Map(nodes.map((n) => [n.id, 'one'])) }).lanes, [], '帯が 1 つなら帯にしない');
+});
+
+test('targets: by_position の場所（ファイルと行の並び）を線の根拠にし、メンバーはそのフォルダの帯に置く', async () => {
+  const { laneKeys } = await import('../viewer/graph.js');
+  const d = normalizeValue('t', 'targets.json', {
+    member: 'ssl_read', struct: 'ssl_method_st',
+    targets: [{ func: 'ssl3_read', def: { file: 'ssl/s3_lib.c', line: 4498 }, by_position: [{ file: 'ssl/ssl_local.h', line: 2126 }, { file: 'ssl/ssl_local.h', line: 2163 }], places: 2 }],
+  });
+  const e = d.edges.find((x) => x.label === 'set');
+  assert.equal(e.ev.file, 'ssl/ssl_local.h');
+  assert.equal(e.ev.line, 2126, '入れている所を根拠にする（前は空だった）');
+  const m = buildModel([d, normalizeValue('c', 'c.json', { caller: 'x', file: 'lib/x.c', line: 1, callees: [{ name: 'memmove', call_line: 3, defs: 0, text: 'memmove(a, b, n);' }] })]);
+  const lanes = laneKeys(m.nodes, 12, m.edges);
+  const byName = (n) => lanes.get(m.nodes.find((x) => x.name === n || x.name.endsWith(n)).id);
+  assert.equal(byName('.ssl_read'), 'ssl', 'メンバーは、関数を入れている所のフォルダ');
+  assert.equal(byName('ssl3_read'), 'ssl');
+  assert.equal(byName('memmove'), '', '定義の見つからない関数は「場所が分からない」のまま（根拠の行は呼ぶ側のファイル）');
+});

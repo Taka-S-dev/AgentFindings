@@ -16,7 +16,7 @@ AgentFindings は、ファイルの中身の欄の組み合わせで種類を見
 | impact | `word`・`levels` | 名前で辿って届きうる関数。表への登録は「未調査」 |
 | impact --diff | `seeds`・`funcs` | 変更した名前から届きうる関数 |
 | refs | `word`・`refs` | 使っている関数 → 名前 |
-| targets | `member`・`targets` / `untyped` | メンバー → 入れている関数。`untyped` は型を確かめていない候補 |
+| targets | `member`・`targets` / `untyped` | メンバー → 入れている関数。入れている所（`at`・`by_position` の場所）を根拠にする。`untyped` は型を確かめていない候補 |
 | logsite | `text`・`hits`・`pieces` | このログを出しうる所。同じ点数が複数なら注意 |
 | structure | `built` と `edges` など | まとまりどうしの依存（「構造」のタブ） |
 | status | `gtags` と `rg` | 索引の新しさ |

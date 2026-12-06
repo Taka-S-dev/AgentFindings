@@ -8,7 +8,11 @@
 //   6. ばらばらの部分は棚に並べるように詰める
 //
 // 入力: nodes [{id, w, h}], edges [{id, from, to}]
-// 出力: { nodes: Map(id -> {x, y, w, h})（x, y は左上）, edges: Map(id -> {points}), width, height }
+// 出力: { nodes: Map(id -> {x, y, w, h})（x, y は左上）, edges: Map(id -> {points}), width, height, lanes }
+//
+// opts.lanes（id -> 帯の名前）を渡すと、帯（スイムレーン）に分けて並べる: 段（呼び出しの順）は同じに決め、
+// 縦の位置を帯の中に収める。帯の順は、早い段に出てくる帯を先に。帯をまたぐ長い辺は、出る側の帯の中を通る。
+// lanes は [{ key, start, size }]（横向きなら縦の範囲、縦向きなら横の範囲）
 
 export function layoutGraph(nodes, edges, opts = {}) {
   const dir = opts.dir || 'LR';
@@ -41,6 +45,22 @@ export function layoutGraph(nodes, edges, opts = {}) {
   }
   for (const e of E) comps.get(find(e.from)).edges.push(e);
 
+  // 帯に分けるときは、ばらばらの部分もまとめて 1 つの帯の並びにする（帯が部分ごとに分かれないように）
+  const laneOf = opts.lanes ? (id) => opts.lanes.get(id) ?? '' : null;
+  if (laneOf && new Set(N.map((n) => laneOf(n.id))).size > 1) {
+    const r = layoutComponent(N, E, rankSep, nodeSep, laneOf);
+    let lanes = r.lanes;
+    const outN = r.nodes;
+    const outE = new Map([...r.edges].map(([id, p]) => [id, { points: p.points }]));
+    let [width, height] = [r.width, r.height];
+    if (vertical) {
+      for (const [id, p] of outN) outN.set(id, { x: p.y, y: p.x, w: p.h, h: p.w });
+      for (const [id, p] of outE) outE.set(id, { points: p.points.map(([a, b]) => [b, a]) });
+      [width, height] = [height, width];
+    }
+    lanes = lanes.map((l) => ({ ...l, vertical }));
+    return { nodes: outN, edges: outE, width, height, lanes };
+  }
   const results = [...comps.values()].map((c) => layoutComponent(c.nodes, c.edges, rankSep, nodeSep));
   results.sort((a, b) => b.nodeCount - a.nodeCount || b.height - a.height);
 
@@ -71,10 +91,10 @@ export function layoutGraph(nodes, edges, opts = {}) {
     for (const [id, p] of outEdges) outEdges.set(id, { points: p.points.map(([a, b]) => [b, a]) });
     [width, height] = [height, width];
   }
-  return { nodes: outNodes, edges: outEdges, width, height };
+  return { nodes: outNodes, edges: outEdges, width, height, lanes: [] };
 }
 
-function layoutComponent(nodes, edges, rankSep, nodeSep) {
+function layoutComponent(nodes, edges, rankSep, nodeSep, laneOf = null) {
   const ids = nodes.map((n) => n.id);
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const out = new Map(ids.map((id) => [id, []]));
@@ -158,6 +178,7 @@ function layoutComponent(nodes, edges, rankSep, nodeSep) {
   const segs = []; // [from, to]
   const chains = new Map(); // edge id -> [node ids along the way]
   let dummyN = 0;
+  const dummyLane = new Map(); // 仮のノード -> 帯（出る側の帯の中を通す）
   for (const e of dag) {
     const la = layer.get(e.from);
     const lb = layer.get(e.to);
@@ -166,6 +187,7 @@ function layoutComponent(nodes, edges, rankSep, nodeSep) {
     for (let l = la + 1; l < lb; l++) {
       const id = `__d${dummyN++}`;
       all.set(id, { id, w: 0, h: 2, dummy: true });
+      if (laneOf) dummyLane.set(id, laneOf(e.rev ? e.to : e.from));
       layer.set(id, l);
       segs.push([prev, id]);
       chain.push(id);
@@ -239,6 +261,23 @@ function layoutComponent(nodes, edges, rankSep, nodeSep) {
     setPos();
   }
 
+  // 帯: 帯の順（早い段に出る帯を先に）を決め、層の中を帯の順にまとめる（帯の中は今の順のまま）
+  let laneIdx = null;
+  let laneKeys = [];
+  if (laneOf) {
+    const first = new Map();
+    for (const id of ids) {
+      const k = laneOf(id);
+      const l = layer.get(id);
+      if (!first.has(k) || l < first.get(k)) first.set(k, l);
+    }
+    laneKeys = [...first.keys()].sort((a, b) => (a === '') - (b === '') || first.get(a) - first.get(b) || a.localeCompare(b));
+    const ix = new Map(laneKeys.map((k, i) => [k, i]));
+    laneIdx = (v) => ix.get(all.get(v).dummy ? dummyLane.get(v) : laneOf(v)) ?? 0;
+    for (const L of layers) L.sort((a, b) => laneIdx(a) - laneIdx(b) || pos.get(a) - pos.get(b));
+    setPos();
+  }
+
   // 5. 座標
   const layerW = layers.map((L) => Math.max(0, ...L.map((v) => all.get(v).w)));
   const layerX = [];
@@ -248,15 +287,58 @@ function layoutComponent(nodes, edges, rankSep, nodeSep) {
     xAcc += layerW[l] + rankSep;
   }
   const yc = new Map(); // 中心の y
+  const sepOf = (a, b) => all.get(a).h / 2 + all.get(b).h / 2 + (all.get(a).dummy && all.get(b).dummy ? 6 : nodeSep);
+  // 帯に分けるときは、帯ごとの縦の範囲（一番混む段の高さ）を先に決め、その中に並べる
+  const LANE_TOP = 30; // 帯の名前の分
+  const LANE_BOTTOM = 14;
+  let bands = null;
+  if (laneIdx) {
+    const need = laneKeys.map(() => 0);
+    for (const L of layers) {
+      const by = new Map();
+      for (const v of L) {
+        const k = laneIdx(v);
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push(v);
+      }
+      for (const [k, list] of by) need[k] = Math.max(need[k], list.reduce((s, v, i) => s + all.get(v).h + (i ? sepOf(list[i - 1], v) - all.get(list[i - 1]).h / 2 - all.get(v).h / 2 : 0), 0));
+    }
+    let top = 0;
+    bands = need.map((h) => {
+      const b = { top, inner: top + LANE_TOP, bottom: top + LANE_TOP + Math.max(h, 24) };
+      top = b.bottom + LANE_BOTTOM;
+      return b;
+    });
+  }
   for (const L of layers) {
     let acc = 0;
+    let lane = -1;
     for (const v of L) {
+      if (bands && laneIdx(v) !== lane) {
+        lane = laneIdx(v);
+        acc = bands[lane].inner;
+      }
       const h = all.get(v).h;
       yc.set(v, acc + h / 2);
       acc += h + nodeSep;
     }
   }
-  const sepOf = (a, b) => all.get(a).h / 2 + all.get(b).h / 2 + (all.get(a).dummy && all.get(b).dummy ? 6 : nodeSep);
+  // 帯の中に収める。順と最小の間隔は守り、上の端・下の端から 1 つずつ押し込む
+  // （帯の高さは一番混む段が収まるように決めてあるので、必ず収まる）
+  const clampToBand = (list) => {
+    if (!bands || !list.length) return;
+    const b = bands[laneIdx(list[0])];
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      const lo = i ? yc.get(list[i - 1]) + sepOf(list[i - 1], v) : b.inner + all.get(v).h / 2;
+      if (yc.get(v) < lo) yc.set(v, lo);
+    }
+    for (let i = list.length - 1; i >= 0; i--) {
+      const v = list[i];
+      const hi = i < list.length - 1 ? yc.get(list[i + 1]) - sepOf(v, list[i + 1]) : b.bottom - all.get(v).h / 2;
+      if (yc.get(v) > hi) yc.set(v, hi);
+    }
+  };
   for (let it = 0; it < 10; it++) {
     const downward = it % 2 === 0;
     const range = downward ? [...Array(nLayers).keys()] : [...Array(nLayers).keys()].reverse();
@@ -270,8 +352,22 @@ function layoutComponent(nodes, edges, rankSep, nodeSep) {
         const mid = Math.floor(ys.length / 2);
         return ys.length % 2 ? ys[mid] : (ys[mid - 1] + ys[mid]) / 2;
       });
-      const fit = placeInOrder(desired, L.map((v, i) => (i === 0 ? 0 : sepOf(L[i - 1], v))));
-      L.forEach((v, i) => yc.set(v, fit[i]));
+      if (!bands) {
+        const fit = placeInOrder(desired, L.map((v, i) => (i === 0 ? 0 : sepOf(L[i - 1], v))));
+        L.forEach((v, i) => yc.set(v, fit[i]));
+        continue;
+      }
+      // 帯ごとに分けて合わせ、帯の中に収める
+      let s = 0;
+      while (s < L.length) {
+        let e = s;
+        while (e + 1 < L.length && laneIdx(L[e + 1]) === laneIdx(L[s])) e++;
+        const part = L.slice(s, e + 1);
+        const fit = placeInOrder(desired.slice(s, e + 1), part.map((v, i) => (i === 0 ? 0 : sepOf(part[i - 1], v))));
+        part.forEach((v, i) => yc.set(v, fit[i]));
+        clampToBand(part);
+        s = e + 1;
+      }
     }
   }
   let minY = Infinity;
@@ -284,6 +380,11 @@ function layoutComponent(nodes, edges, rankSep, nodeSep) {
   if (minY === Infinity) {
     minY = 0;
     maxY = 0;
+  }
+  if (bands) {
+    // 帯は 0 から（名前の分も含めて）
+    minY = 0;
+    maxY = bands[bands.length - 1].bottom;
   }
   const P = new Map();
   for (const [id, n] of all) {
@@ -318,7 +419,8 @@ function layoutComponent(nodes, edges, rankSep, nodeSep) {
     const p = P.get(n.id);
     outNodes.set(n.id, { x: p.x, y: p.y, w: p.w, h: p.h });
   }
-  return { nodes: outNodes, edges: edgePts, width: Math.max(0, xAcc - rankSep), height: maxY - minY, nodeCount: nodes.length };
+  const lanes = bands ? laneKeys.map((key, i) => ({ key, start: bands[i].top, size: bands[i].bottom - bands[i].top })) : [];
+  return { nodes: outNodes, edges: edgePts, width: Math.max(0, xAcc - rankSep), height: maxY - minY, nodeCount: nodes.length, lanes };
 }
 
 // 順を変えずに、隣どうしの間隔 gaps[i]（i-1 と i の中心の差の最小）を守って、

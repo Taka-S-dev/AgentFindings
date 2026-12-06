@@ -405,7 +405,7 @@ pre.code .elided { display: block; color: var(--dim); padding: 2px 10px 2px 62px
 .av-hover-row .badge { font-size: 10.5px; }
 .canvas-wrap svg.graph { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
 .canvas-wrap svg.graph.panning { cursor: grabbing; }
-.canvas-tools { position: absolute; right: 12px; top: 10px; display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: var(--shadow); }
+.canvas-tools { position: absolute; z-index: 3; right: 12px; top: 10px; display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: var(--shadow); }
 .canvas-msg { position: absolute; left: 50%; top: max(50%, 110px); transform: translate(-50%, -50%); pointer-events: none; color: var(--muted); text-align: center; max-width: min(480px, calc(100% - 48px)); }
 .receipt {
   position: absolute;
@@ -417,6 +417,7 @@ pre.code .elided { display: block; color: var(--dim); padding: 2px 10px 2px 62px
   font-size: 12px;
   max-width: calc(100% - 20px);
   pointer-events: none;
+  z-index: 3; /* 帯の見出しより手前 */
 }
 .receipt-row { pointer-events: auto; align-self: flex-start; display: flex; align-items: center; gap: 8px; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px 3px 10px; box-shadow: var(--shadow); }
 .receipt-row.warn { border-color: color-mix(in srgb, var(--medium) 45%, var(--line)); }
@@ -850,6 +851,22 @@ body.wb-resizing iframe, body.wb-dragging iframe, body.dragging iframe { pointer
 .ex-pmark.st-verified { color: #1a7f37; }
 .ex-pmark.st-hypothesis, .ex-pmark.st-open { color: #9a6700; }
 .ex-pmark.st-refuted { color: #cf222e; }
+/* フォルダの帯（モジュールの区切り）と、帯をまたぐ呼び出しの札 */
+svg .lanes .lane rect { fill: color-mix(in srgb, var(--muted) 4%, transparent); stroke: color-mix(in srgb, var(--muted) 16%, transparent); stroke-width: 1; }
+svg .lanes .lane.alt rect { fill: color-mix(in srgb, var(--muted) 8%, transparent); }
+svg .lanes .lane rect { stroke-width: 1; }
+/* 帯の見出し: 図の左端に止める。文字の大きさは倍率で変えない */
+.lane-heads { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.lane-heads[hidden] { display: none; }
+.lane-head { position: absolute; left: 0; display: flex; align-items: flex-start; gap: 6px; padding: 6px 10px 0 8px; box-sizing: border-box; border-left: 4px solid var(--lane-c); background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 92%, transparent) 0, color-mix(in srgb, var(--bg) 70%, transparent) 70%, transparent); max-width: 260px; overflow: hidden; }
+.lane-heads.vertical .lane-head { top: 0; left: auto; flex-direction: row; border-left: 0; border-top: 4px solid var(--lane-c); padding: 4px 8px; max-width: none; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent), transparent); }
+.lane-name { font: 700 13px var(--font); color: var(--lane-c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+.lane-head.unknown .lane-name { font-family: var(--font-ui); font-weight: 600; }
+.lane-icon { flex: none; width: 14px; height: 11px; margin-top: 4px; border-radius: 2px; background: var(--lane-c); opacity: 0.85; clip-path: polygon(0 18%, 40% 18%, 50% 0, 100% 0, 100% 100%, 0 100%); }
+.lane-head.thin .lane-name, .lane-head.thin .lane-icon { display: none; }
+.lane-head[hidden] { display: none; }
+svg .edge .xmod-tag rect { fill: color-mix(in srgb, var(--lane-c, var(--read)) 22%, var(--panel)); stroke: var(--lane-c, var(--read)); stroke-width: 1.2; }
+svg .edge .xmod-tag text { fill: var(--lane-c, var(--read)); font: 700 12px var(--font-ui); }
 .ex-figsum { position: absolute; left: 10px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--muted); pointer-events: none; }
 /* 場面に人が付けたこと: 意図と違う・名前を変えた・隠した */
 .ex-pill.judged { border-color: var(--low); box-shadow: inset 0 -2px 0 var(--low); }

@@ -83,6 +83,8 @@ export class App {
     // 凡例は、ふだんは出さない（「凡例」ボタンで出したときだけ。出したかは覚える）
     this.legendOn = lg === 'on';
     if (lg === null) localStorage.setItem('agentfindings.legend', 'off');
+    // フォルダの帯（モジュールの区切り）は、ふだん出す。切ったかは覚える
+    this.lanesOn = localStorage.getItem('agentfindings.lanes') !== 'off';
     this.passBack = null;
     // 調査のタブ（serve でフォルダの 1 段下に調査が複数あるとき）
     this.invs = Array.isArray(this.config.investigations) ? this.config.investigations : [];
@@ -1201,6 +1203,7 @@ export class App {
       h('button', { class: 'btn small', onclick: () => this.graphView && this.graphView.zoom(0.8), title: '縮小' }, '－'),
       h('button', { class: 'btn small', onclick: () => this.fitGraph(), title: '図の全体が入る大きさにする（f）' }, '全体'),
       (this.clearBtn = h('button', { class: 'btn small', title: '強調・絞り込みをやめて、全部を同じ濃さに戻す（Esc）', onclick: () => this.clearHighlights() }, '強調を戻す')),
+      (this.lanesBtn = h('button', { class: 'btn small', title: '関数をフォルダ（モジュール）ごとの帯に分けて並べる・やめる。帯をまたぐ呼び出しには、移った先のフォルダの札が付く', 'aria-pressed': this.lanesOn ? 'true' : 'false', onclick: () => this.toggleLanes() }, 'フォルダ')),
       (this.legendBtn = h('button', { class: 'btn small', title: '線の形・印の意味を図の右下に出す・しまう', 'aria-pressed': this.legendOn ? 'true' : 'false', onclick: () => this.toggleLegend() }, '凡例')),
       (this.codeBtn = h('button', { class: 'btn small', title: '選んだ関数のコードを図の下に出す・しまう', 'aria-pressed': 'false', onclick: () => this.toggleCode(!this.codeShown) }, 'コード')));
     el.appendChild(wrap);
@@ -1246,7 +1249,7 @@ export class App {
     // 描くものが無いときは、図の道具（拡大・全体など）をしまう
     wrap.classList.toggle('graph-empty', !nodes.length);
     this.renderTabs();
-    this.graphView.draw(this.model, nodes, edges, { dir: this.dir, labels: this.labels, visibleDocs: vd, showCuts: this.showCuts, showFrontier: this.showFrontier, hiddenAround, extraCuts });
+    this.graphView.draw(this.model, nodes, edges, { dir: this.dir, labels: this.labels, visibleDocs: vd, showCuts: this.showCuts, showFrontier: this.showFrontier, hiddenAround, extraCuts, lanes: this.lanesOn });
     this.graphView.fit();
     this.applyMarks();
     this.partialView = null;
@@ -1306,6 +1309,13 @@ export class App {
     this.partialView = null;
     this.graphView.fit();
     this.applyMarks();
+  }
+
+  toggleLanes() {
+    this.lanesOn = !this.lanesOn;
+    localStorage.setItem('agentfindings.lanes', this.lanesOn ? 'on' : 'off');
+    if (this.lanesBtn) this.lanesBtn.setAttribute('aria-pressed', this.lanesOn ? 'true' : 'false');
+    this.drawGraph();
   }
 
   toggleLegend() {

@@ -920,7 +920,9 @@ function normTargets(doc, v) {
     const d = isObj(t.def) ? t.def : {};
     const to = ref(t.func, d.file, d.line, 'func');
     doc.nodes.push({ ...to });
-    const at = arr(t.at).filter(isObj);
+    // 入れている所: at（.x = f の行）と、by_position（表の中の順番で入れている行。今の CLI は場所の並びで出す）
+    const byPos = Array.isArray(t.by_position) ? t.by_position.filter(isObj) : [];
+    const at = [...arr(t.at).filter(isObj), ...byPos];
     const ev = { doc: doc.id, file: at[0] ? normPath(at[0].file) : '', line: at[0] ? num(at[0].line) : 0, text: '' };
     if (t.by_position) ev.how = '表の中の順番で入れている';
     if (t.param_of) ev.how = `引数として渡している（${t.param_of}）`;
