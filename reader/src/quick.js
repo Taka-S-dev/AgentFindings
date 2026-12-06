@@ -58,6 +58,9 @@ export class QuickPick {
     this.box = el('div', { class: `cr-widget cr-quick${spec.preview ? ' cr-quick-wide' : ''}` }, this.input, body);
     this.box.addEventListener('mousedown', (ev) => ev.stopPropagation());
     r.main.appendChild(this.box);
+    // The list and the preview take the height the code area has, up to 640px, so the picker
+    // never runs past the bottom of a short pane
+    if (spec.preview) this.box.style.setProperty('--cr-quick-h', `${Math.max(160, Math.min(640, r.main.clientHeight - 64))}px`);
     this.input.value = spec.value || '';
     let timer = null;
     this.input.addEventListener('input', () => {
@@ -154,10 +157,18 @@ export class QuickPick {
       return;
     }
     const line = Math.max(1, Math.min(doc.lineCount, at.line || 1));
-    const from = Math.max(1, line - 4);
-    const to = Math.min(doc.lineCount, line + 14);
+    // A wide stretch around the place, scrolled so the place sits in the middle; the rest is a
+    // scroll away without leaving the picker
+    const from = Math.max(1, line - 150);
+    const to = Math.min(doc.lineCount, line + 150);
     this.previewEl.appendChild(el('div', { class: 'cr-qp-head' }, `${at.uri}:${line}`));
-    this.previewEl.appendChild(this.r.highlightLines(doc, from, to, { hitLine: line }));
+    const code = this.r.highlightLines(doc, from, to, { hitLine: line });
+    this.previewEl.appendChild(code);
+    const hit = code.querySelector('.cr-hover-hit');
+    if (hit) {
+      const box = this.previewEl;
+      box.scrollTop = Math.max(0, hit.offsetTop - (box.clientHeight - hit.offsetHeight) / 2);
+    }
   }
 
   _key(ev) {
