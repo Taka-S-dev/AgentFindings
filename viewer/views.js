@@ -231,6 +231,7 @@ export function claimRow(app, c) {
       c.evidence.length ? h('div', { class: 'ev' }, h('span', { class: 'small muted' }, '根拠:'), c.evidence.map((e) => (e.file ? app.locEl(e.file, e.line, e.func) : h('button', { class: 'loc', onclick: () => app.findAndSelect(e.func) }, e.func)))) : null,
       c.against.length ? h('div', { class: 'ev' }, h('span', { class: 'small muted' }, '反する所:'), c.against.map((e) => (e.file ? app.locEl(e.file, e.line, e.func) : h('span', { class: 'mono small' }, e.func)))) : null,
       lints.map((l) => h('div', { class: 'warnline small' }, '⚠ ', l.text)),
+      rv.verdict && rv.text && rv.text !== c.text ? h('div', { class: 'warnline small', title: `判断を付けたときの文: ${rv.text}` }, '⚠ 判断を付けたあとで、主張の文が書き換わった。付けた判断（', { agree: '同意', doubt: '疑問', wrong: '違う' }[rv.verdict], '）を見直す') : null,
       h('div', { class: 'review' }, h('span', { class: 'small muted' }, '人の判断:'), verdictBtn('agree', '同意'), verdictBtn('doubt', '疑問'), verdictBtn('wrong', '違う'), ta)));
   row.addEventListener('keydown', (ev) => {
     if (ev.target !== row || ev.ctrlKey || ev.altKey || ev.metaKey) return;

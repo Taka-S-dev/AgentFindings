@@ -2174,7 +2174,9 @@ export class App {
 
   setReviewClaim(id, patch) {
     const cur = this.review.claims[id] || { verdict: '', comment: '' };
-    this.review.claims[id] = { ...cur, ...patch, at: new Date().toISOString() };
+    // 判断を付けたときの主張の文も残す（あとで書き換わったら、見直す印を出す）
+    const c = this.model.investigation && this.model.investigation.claims.find((x) => x.id === id);
+    this.review.claims[id] = { ...cur, ...patch, ...(c ? { text: c.text } : {}), at: new Date().toISOString() };
     this.saveReview();
     if (this.isShown('summary')) {
       const old = document.getElementById(`claim-${id}`);

@@ -109,7 +109,8 @@
 }
 ```
 
-`verdict` は `agree`（同意）・`doubt`（疑問）・`wrong`（違う）。`questions` は、記録の
+`verdict` は `agree`（同意）・`doubt`（疑問）・`wrong`（違う）。`claims` の `text` は判断を付けたときの主張の文で、
+記録の主張の文があとで変わると、画面とまとめは「判断のあとで書き換わった。見直す」と出す。`questions` は、記録の
 「まだ分からないこと」への人の答え（鍵は質問の id）。`nodes` の鍵は `名前@ファイル`。
 `scenes` は解説の場面に付けたこと（鍵は `解説のファイル#場面の id`）: `hidden`（隠した）・`title`（人が付けた題）・
 `verdict: "wrong"` と `comment`（意図と違う、と、どう直してほしいか）。

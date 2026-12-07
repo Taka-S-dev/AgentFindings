@@ -146,6 +146,11 @@ export function attentionList(model) {
   const review = model.review;
   if (review) {
     for (const [id, r] of Object.entries(review.claims || {})) {
+      const now = inv && inv.claims.find((x) => x.id === id);
+      if (r.verdict && r.text && now && now.text !== r.text) {
+        add(1, `人が「${{ agree: '同意', doubt: '疑問', wrong: '違う' }[r.verdict]}」を付けた主張 ${id} は、そのあとで文が書き換わった。判断を見直す: ${now.text}`, { type: 'claim', id });
+        continue;
+      }
       if (r.verdict === 'wrong') add(1, `人が「違う」と付けた主張 ${id}${r.comment ? `: ${r.comment}` : ''}`, { type: 'claim', id });
       else if (r.verdict === 'doubt') add(2, `人が「疑問」を付けた主張 ${id}${r.comment ? `: ${r.comment}` : ''}`, { type: 'claim', id });
     }

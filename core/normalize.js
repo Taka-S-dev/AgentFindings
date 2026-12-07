@@ -877,7 +877,8 @@ function normReview(doc, v) {
     for (const [id, c] of Object.entries(v.claims)) {
       if (!isObj(c)) continue;
       const verdict = ['agree', 'doubt', 'wrong'].includes(c.verdict) ? c.verdict : '';
-      if (verdict || c.comment) claims[id] = { verdict, comment: str(c.comment), at: str(c.at) };
+      // text: 判断を付けたときの主張の文（あとで書き換わったら、判断を見直す印を出すため）
+      if (verdict || c.comment) claims[id] = { verdict, comment: str(c.comment), at: str(c.at), ...(str(c.text) ? { text: str(c.text) } : {}) };
     }
   }
   const questions = {};

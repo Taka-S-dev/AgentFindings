@@ -89,7 +89,7 @@ export function modelToMarkdown(model) {
         if (c.how) out.push(`  - 確かめ方: ${c.how}`);
         for (const e of c.evidence) out.push(`  - 根拠: \`${e.file ? locText(e.file, e.line) : e.func}\`${e.note ? ` — ${e.note}` : ''}`);
         const r = review && review.claims[c.id];
-        if (r && (r.verdict || r.comment)) out.push(`  - 人の判断: ${{ agree: '同意', doubt: '疑問', wrong: '違う' }[r.verdict] || ''}${r.comment ? ` — ${r.comment}` : ''}`);
+        if (r && (r.verdict || r.comment)) out.push(`  - 人の判断: ${{ agree: '同意', doubt: '疑問', wrong: '違う' }[r.verdict] || ''}${r.comment ? ` — ${r.comment}` : ''}${r.verdict && r.text && r.text !== c.text ? '（判断のあとで主張の文が書き換わった。見直しが要る）' : ''}`);
       }
     }
     const openQ = inv.questions.filter((q) => q.status === 'open');

@@ -267,3 +267,14 @@ test('結論を信じるか（人の判断）を読み、Markdown に出す', ()
   const bad = normalizeValue('dr', 'agentfindings.review.json', { agentfindings: 'review/1', verdict: { value: 'maybe' } });
   assert.equal(buildModel([...ex('demo'), bad]).review.verdict, undefined, '知らない値は読まない');
 });
+
+test('人が判断を付けたあとで主張の文が書き換わったら、見直す所に出す', () => {
+  const demo = buildModel(ex('demo'));
+  const c1 = demo.investigation.claims.find((c) => c.id === 'c1');
+  const same = normalizeValue('dr', 'agentfindings.review.json', { agentfindings: 'review/1', claims: { c1: { verdict: 'agree', text: c1.text } } });
+  assert.ok(!buildModel([...ex('demo'), same]).attention.some((a) => /書き換わった/.test(a.text)), '同じ文なら出さない');
+  const old = normalizeValue('dr', 'agentfindings.review.json', { agentfindings: 'review/1', claims: { c1: { verdict: 'agree', text: '前の文' } } });
+  const m = buildModel([...ex('demo'), old]);
+  assert.ok(m.attention.some((a) => /人が「同意」を付けた主張 c1 は、そのあとで文が書き換わった/.test(a.text)));
+  assert.ok(modelToMarkdown(m).includes('判断のあとで主張の文が書き換わった'));
+});
