@@ -676,7 +676,8 @@ export class CodeView {
   async references(ctx) {
     if (!this.live) return [];
     const v = await getJSON(this.inv(`/refs?name=${encodeURIComponent(ctx.word)}`));
-    if (v.how === 'text') toast(`使っている所は、索引が無いので文字の一致で探した（同じ名前の別物も入る）${v.capped ? '。多いので途中まで' : ''}`);
+    if (v.how === 'text') toast(`使っている所は、索引に無いので文字の一致で探した（同じ名前の別物も入る）${v.capped ? '。多いので途中まで' : ''}`);
+    else if (v.how === 'symbol') toast(`「${ctx.word}」は定義の無い名前（構造体のメンバー・ローカル変数など）なので、索引のほかの名前から探した（同じ名前の別物も入る）${v.capped ? '。多いので途中まで' : ''}`);
     else if (v.capped) toast('使っている所が多いので途中まで');
     return (v.refs || []).map((x) => ({ uri: x.file, line: x.line, ch: Math.max(0, String(x.text || '').indexOf(ctx.word)), preview: x.text }));
   }

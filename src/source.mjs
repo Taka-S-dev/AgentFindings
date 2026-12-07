@@ -453,8 +453,9 @@ export class SourceRoot {
     return out;
   }
 
-  // 名前を使っている所。GTAGS があれば global -rx（索引の参照）、無ければ文字の一致で探す。
-  // 返す how は 'index'（索引）か 'text'（文字の一致。同じ名前の別物も入る）
+  // 名前を使っている所。GTAGS があれば global -rx（索引の参照）。定義の無い名前（構造体のメンバー・
+  // ローカル変数・引数など）は -rx に出ないので、global -sx（索引のほかの名前）を引き、それも空なら文字の一致で探す。
+  // 返す how は 'index'（索引の参照）・'symbol'（索引のほかの名前。同じ名前の別物も入る）・'text'（文字の一致）
   refs(name, opts = {}) {
     if (!NAME_RE.test(String(name || ''))) return { how: '', refs: [], capped: false };
     const limit = opts.limit || 2000;
@@ -462,7 +463,9 @@ export class SourceRoot {
     if (g) {
       try {
         const list = this.runGlobal(['-rx', '--', name]).map((e) => ({ file: e.file, line: e.line, text: e.text }));
-        return { how: 'index', refs: list.slice(0, limit), capped: list.length > limit };
+        if (list.length) return { how: 'index', refs: list.slice(0, limit), capped: list.length > limit };
+        const other = this.runGlobal(['-sx', '--', name]).map((e) => ({ file: e.file, line: e.line, text: e.text }));
+        if (other.length) return { how: 'symbol', refs: other.slice(0, limit), capped: other.length > limit };
       } catch {
         /* 下の文字の一致へ */
       }
