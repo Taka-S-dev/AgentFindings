@@ -247,3 +247,15 @@ test('自分で確かめたほうがいい所の「見た」は文から作る�
   assert.ok(md.includes(`人が見た: 1 / `));
   assert.ok(/- \[ \] /.test(md), '見ていない項目は [ ]');
 });
+
+test('コードの行への人のメモは、人の判断のファイルから読み、Markdown のまとめに出す', () => {
+  const review = normalizeValue('dr', 'agentfindings.review.json', { agentfindings: 'review/1', lines: {
+    k1: { file: 'src/main.c', line: 5, code: 'return fast_path(argc);', text: 'USE_FAST のときだけ\n通る', at: 'x' },
+    bad: { file: '', line: 0, text: 'x' },
+  } });
+  const m = buildModel([...ex('demo'), review]);
+  assert.deepEqual(Object.keys(m.review.lines), ['k1'], '場所の無いメモは読まない');
+  const md = modelToMarkdown(m);
+  assert.ok(md.includes('## コードの行への人のメモ'));
+  assert.ok(md.includes('- src/main.c:5 `return fast_path(argc);` — USE_FAST のときだけ 通る'), md.split('\n').filter((l) => l.includes('main.c:5')).join('\n'));
+});

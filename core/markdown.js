@@ -57,6 +57,13 @@ export function modelToMarkdown(model) {
   if (review && review.general) {
     out.push(`- 人のメモ: ${review.general}`);
   }
+  const lineNotes = review && review.lines ? Object.values(review.lines).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line) : [];
+  if (lineNotes.length) {
+    out.push('');
+    out.push('## コードの行への人のメモ');
+    out.push('');
+    for (const n of lineNotes) out.push(`- ${n.file}:${n.line}${n.code ? ` \`${n.code.slice(0, 80)}\`` : ''} — ${n.text.replace(/\s*\n\s*/g, ' ')}`);
+  }
   if (inv) {
     out.push('');
     out.push('## 結論');

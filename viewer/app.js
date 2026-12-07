@@ -2061,7 +2061,7 @@ export class App {
   }
 
   loadReview() {
-    const base = { agentfindings: 'review/1', title: this.model.title, general: '', claims: {}, questions: {}, nodes: {}, scenes: {}, checked: {}, updated: '' };
+    const base = { agentfindings: 'review/1', title: this.model.title, general: '', claims: {}, questions: {}, nodes: {}, scenes: {}, checked: {}, lines: {}, updated: '' };
     const fromModel = this.model.review;
     let local = null;
     try {
@@ -2070,13 +2070,14 @@ export class App {
       local = null;
     }
     // ファイルの判断を土台にし、この画面で後から付けたものを上に重ねる
-    const r = { ...base, ...(fromModel || {}), claims: { ...((fromModel && fromModel.claims) || {}) }, questions: { ...((fromModel && fromModel.questions) || {}) }, nodes: { ...((fromModel && fromModel.nodes) || {}) }, scenes: { ...((fromModel && fromModel.scenes) || {}) }, checked: { ...((fromModel && fromModel.checked) || {}) } };
+    const r = { ...base, ...(fromModel || {}), claims: { ...((fromModel && fromModel.claims) || {}) }, questions: { ...((fromModel && fromModel.questions) || {}) }, nodes: { ...((fromModel && fromModel.nodes) || {}) }, scenes: { ...((fromModel && fromModel.scenes) || {}) }, checked: { ...((fromModel && fromModel.checked) || {}) }, lines: { ...((fromModel && fromModel.lines) || {}) } };
     if (local && (!fromModel || (local.updated || '') >= (fromModel.updated || ''))) {
       Object.assign(r.claims, local.claims || {});
       Object.assign(r.questions, local.questions || {});
       Object.assign(r.nodes, local.nodes || {});
       // 見た印: この画面で外したものは消す
       if (local.checked) r.checked = { ...local.checked };
+      if (local.lines) r.lines = { ...local.lines };
       // 場面: この画面で戻した（空にした）ものは消す
       for (const [k, v] of Object.entries(local.scenes || {})) {
         if (v && (v.hidden || v.title || v.verdict)) r.scenes[k] = v;
@@ -2169,6 +2170,14 @@ export class App {
   // 人の判断が変わったので、出している解説を描き直す
   redrawExplain() {
     if (this.explainView && this.isShown('explain')) this.explainView.render(this.explainView.side);
+  }
+
+  // コードの行への人のメモ（null で消す）
+  setLineNote(key, note) {
+    if (note) this.review.lines[key] = { ...note, at: new Date().toISOString() };
+    else delete this.review.lines[key];
+    this.saveReview();
+    if (this.isShown('summary')) this.renderViewEl('summary');
   }
 
   setReviewGeneral(text) {

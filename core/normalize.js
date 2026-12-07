@@ -908,7 +908,14 @@ function normReview(doc, v) {
   if (isObj(v.checked)) {
     for (const [key, c] of Object.entries(v.checked)) if (isObj(c) && /^a[0-9a-z]+$/.test(key)) checked[key] = { text: str(c.text), at: str(c.at) };
   }
-  doc.review = { title: str(v.title), general: str(v.general), claims, questions, nodes, scenes, checked, updated: str(v.updated) };
+  // コードの行への人のメモ（{ file, line, code: 書いたときの行の文, text }）
+  const lines = {};
+  if (isObj(v.lines)) {
+    for (const [key, n] of Object.entries(v.lines)) {
+      if (isObj(n) && str(n.file) && Number(n.line) >= 1 && str(n.text)) lines[key] = { file: str(n.file), line: Math.floor(Number(n.line)), code: str(n.code), text: str(n.text), at: str(n.at) };
+    }
+  }
+  doc.review = { title: str(v.title), general: str(v.general), claims, questions, nodes, scenes, checked, lines, updated: str(v.updated) };
 }
 
 // ---- targets（関数ポインタのメンバーに入れている関数） ----

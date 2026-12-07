@@ -231,12 +231,22 @@ export class CodeView {
       // 言葉について調べる操作のまとまりに入れる（並びはメニューがまとまりの順に並べる）
       if (this.live && ev.word) ev.items.push({ label: `「${ev.word}」をすべてのファイルから探す`, group: 'navigation', run: () => this.app.openSearch(ev.word) });
       this.app.pinMenuItems(ev, r);
+      // コードの行への人のメモ（人の判断のファイルに残り、次のエージェントが読む）
+      if (r.doc && ev.pos) {
+        const has = this.noteAt(r.doc.uri, ev.pos.line);
+        ev.items.push({ label: has ? 'この行のメモを直す…' : 'この行にメモを書く…', group: 'mark', run: () => this.editNote(ev.pos.line) });
+      }
     });
+    r.commands.register('agentfindings.note', () => r.doc && this.editNote(r.getCursor().line));
+    r.keymap.add('Mod+K Mod+N', 'agentfindings.note');
+    // Vim のキーのときだけ Space m（ふつうのキーでは Space を待たせない）
+    r.keymap.add('Space m', 'agentfindings.note', { when: () => r.options.keymap === 'vim' });
     r.on('decorationClick', (ev) => {
       const data = ev.item && ev.item.data;
       if (!data) return;
       ev.preventDefault();
       if (data.type === 'callout') this.toggleCallout(data.key, true);
+      else if (data.type === 'note') this.editNote(data.line);
       else if (data.type === 'drift') {
         if (data.moved) r.navigate({ line: data.moved, ch: 0 }, { reason: 'drift' });
         else toast('近くにも同じ文の行が無い。索引のあとで書き換わったかもしれない');
@@ -253,6 +263,7 @@ export class CodeView {
       if (n && !(sel && sel.type === 'node' && sel.id === n.id)) this.app.selectFromCode({ type: 'node', id: n.id });
     });
     r.on('documentChange', (ev) => {
+      this.applyNotes();
       this.renderBar();
       this.applyCallouts(this.pendingFocus);
       this.pendingFocus = null;
@@ -927,6 +938,109 @@ export class CodeView {
         this.open(focus.file, focus.range[0]);
       }
     } else this.applyCallouts();
+  }
+
+  // ---- コードの行への人のメモ ----
+  // 人の判断のファイルの lines に { file, line, code（その行の文）, text } で残す。ファイルが書き換わって
+  // 行がずれたら、近くの同じ文の行に出す（見つからなければ元の行に「ずれ?」と出す）
+
+  noteAt(file, line) {
+    return this.placedNotes(file).find((n) => n.at === line) || null;
+  }
+
+  placedNotes(file) {
+    const r = this.reader;
+    const lines = r && r.doc && r.doc.uri === file ? r.doc.lines : null;
+    const out = [];
+    for (const [key, n] of Object.entries(this.app.review.lines || {})) {
+      if (n.file !== file) continue;
+      let at = n.line;
+      let moved = false;
+      let lost = false;
+      if (lines && n.code && String(lines[n.line - 1] || '').trim() !== n.code) {
+        lost = true;
+        for (let d = 1; d <= 300 && lost; d++) {
+          for (const l of [n.line - d, n.line + d]) {
+            if (l >= 1 && l <= lines.length && String(lines[l - 1]).trim() === n.code) {
+              at = l;
+              moved = true;
+              lost = false;
+              break;
+            }
+          }
+        }
+      }
+      out.push({ key, note: n, at, moved, lost });
+    }
+    return out;
+  }
+
+  applyNotes() {
+    const r = this.reader;
+    if (!r || !r.doc) return;
+    const decos = this.placedNotes(r.doc.uri).map((p) => ({
+      line: Math.min(p.at, r.doc.lineCount),
+      gutterClassName: 'av-g-note',
+      after: [{ text: `✎ ${calloutShort(p.note.text)}${p.lost ? '（ずれ?）' : ''}`, className: 'av-note-chip', hover: { markdown: `**人のメモ**${p.moved ? `（書いたときは ${p.note.line} 行目）` : ''}${p.lost ? '（書いたときの行の文が見つからない。ファイルが変わったかもしれない）' : ''}
+
+${p.note.text}
+
+押すと直す・消す` }, data: { type: 'note', line: p.at } }],
+      overview: { color: '#d7ba7d', lane: 'left' },
+    }));
+    r.setDecorations('agentfindings:notes', decos, { uri: r.doc.uri });
+  }
+
+  // 行の下に欄を挟んで書く。Ctrl+Enter で残す、Esc でやめる。空にして残すと消える
+  editNote(line) {
+    const r = this.reader;
+    if (!r || !r.doc) return;
+    if (this.noteZone) this.noteZone.close();
+    const file = r.doc.uri;
+    const cur = this.noteAt(file, line);
+    const ta = h('textarea', { class: 'av-note-input', rows: 3, placeholder: 'この行について気づいたこと（例: ここは USE_FAST のときだけ通る。エージェントの主張 c3 と食い違う）', 'aria-label': 'この行へのメモ' });
+    ta.value = cur ? cur.note.text : '';
+    const close = () => {
+      if (this.noteZone !== handle) return;
+      this.noteZone = null;
+      zone.dispose();
+      r.focus();
+    };
+    const save = () => {
+      const text = ta.value.trim();
+      const key = cur ? cur.key : `${file}:${line}:${Date.now().toString(36)}`;
+      this.app.setLineNote(key, text ? { file, line, code: String(r.doc.getLine(line) || '').trim(), text } : null);
+      close();
+      this.applyNotes();
+      toast(text ? 'メモを残した（人の判断のファイルの lines。次のエージェントが読む）' : 'メモを消した');
+    };
+    const node = h('div', { class: 'av-note-editor' },
+      h('div', { class: 'av-note-head' }, `${file}:${line} へのメモ`, h('span', { class: 'small dim' }, '  Ctrl+Enter で残す・Esc でやめる・空にして残すと消える')),
+      ta,
+      h('div', { class: 'av-note-actions' },
+        h('button', { class: 'btn small primary', onclick: save }, '残す'),
+        cur ? h('button', { class: 'btn small', onclick: () => { ta.value = ''; save(); } }, '消す') : null,
+        h('button', { class: 'btn small', onclick: close }, 'やめる')));
+    ta.addEventListener('keydown', (ev) => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+        ev.preventDefault();
+        save();
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        close();
+      }
+    });
+    node.style.marginLeft = `${r.gutterWidth() + 6}px`;
+    const zone = r.addZone({ afterLine: line, height: 120, node, className: 'av-note-zone' });
+    const handle = { close };
+    this.noteZone = handle;
+    const fit = () => zone.setHeight(node.offsetHeight + 10);
+    requestAnimationFrame(() => {
+      fit();
+      ta.focus();
+    });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(node);
   }
 
   applyCallouts(focus) {

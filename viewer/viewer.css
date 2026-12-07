@@ -1256,3 +1256,16 @@ svg .node .pill.b-stale rect { fill: none; stroke: color-mix(in srgb, var(--stal
 .ex-menu button[aria-expanded="true"] { background: var(--panel-2); }
 .ex-menu .menu-head { padding: 6px 10px 3px; }
 .ex-menu .sep { margin: 4px 8px; }
+
+/* コードの行への人のメモ（✎）。エージェントの印（確かさ・主張）と混ざらないよう、人の色（砂色）と点線の枠で出す */
+.cr-stripe.av-g-note { background: #d7ba7d; }
+.cr-after .av-note-chip { font: 600 11px var(--font-ui); color: #d7ba7d; border: 1px dotted #d7ba7d; border-radius: 4px; padding: 0 6px; margin-left: 10px; cursor: pointer; }
+.cr-after .av-note-chip:hover { background: rgba(215, 186, 125, 0.16); }
+:root[data-theme="light"] .cr-stripe.av-g-note { background: #9a6b12; }
+:root[data-theme="light"] .cr-after .av-note-chip { color: #8a5d0a; border-color: #8a5d0a; }
+.cr-zone.av-note-zone { overflow: visible; }
+.av-note-editor { margin: 4px 16px 4px 0; padding: 8px 10px; border: 1px solid #d7ba7d; border-radius: 6px; background: var(--panel); font: 12px var(--font-ui); max-width: 760px; }
+.av-note-head { color: var(--muted); margin-bottom: 4px; font-family: var(--font); }
+.av-note-input { width: 100%; box-sizing: border-box; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: 12.5px var(--font-ui); }
+.av-note-input:focus { outline: none; border-color: var(--accent); }
+.av-note-actions { display: flex; gap: 6px; margin-top: 6px; }

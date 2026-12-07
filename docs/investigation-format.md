@@ -98,6 +98,9 @@
   "scenes": {
     "explain.json#branch": { "verdict": "wrong", "comment": "分岐より先に表の中身を見せたい", "title": "表で呼ぶ先が決まる", "hidden": false, "at": "…" }
   },
+  "lines": {
+    "src/main.c:5:mxdj8556": { "file": "src/main.c", "line": 5, "code": "return fast_path(argc);", "text": "USE_FAST のときだけ通る", "at": "…" }
+  },
   "checked": {
     "a1x9k2m": { "text": "経路 ExecInsert → heap_insert の 2 段目（…）は low: …", "at": "…" }
   },
@@ -109,5 +112,7 @@
 「まだ分からないこと」への人の答え（鍵は質問の id）。`nodes` の鍵は `名前@ファイル`。
 `scenes` は解説の場面に付けたこと（鍵は `解説のファイル#場面の id`）: `hidden`（隠した）・`title`（人が付けた題）・
 `verdict: "wrong"` と `comment`（意図と違う、と、どう直してほしいか）。
+`lines` は、人がコードの行に書いたメモ（コードの欄の右クリック・Ctrl+K Ctrl+N・Vim のキーなら Space m）。`code` は書いたときの
+その行の文で、ファイルが書き換わって行がずれたら、画面は近くの同じ文の行にメモを出す（見つからなければ「ずれ?」と出す）。
 `checked` は、概要の「自分で確かめたほうがいい所」で人が「見た」と付けた項目（鍵は項目の文から作ったもの、`text` はその文）。
 文が変わると鍵も変わるので、見たあとで理由や数が変わった項目は、見ていないことになる。Markdown のまとめでは `[x]` で出る。

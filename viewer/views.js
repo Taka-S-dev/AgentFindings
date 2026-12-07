@@ -136,6 +136,17 @@ export function renderSummary(el, app) {
     }
   }
 
+  // コードの行への人のメモ（コードの欄の右クリック・Ctrl+K Ctrl+N で書く）
+  const notes = Object.entries(app.getReview().lines || {}).sort(([, a], [, b]) => a.file.localeCompare(b.file) || a.line - b.line);
+  if (notes.length) {
+    page.appendChild(h('h2', null, `コードの行へのメモ（${notes.length}）`));
+    page.appendChild(h('div', { class: 'card' },
+      h('ul', { class: 'list', style: { paddingLeft: '0' } },
+        notes.map(([, n]) => h('li', null,
+          h('button', { class: 'loc', onclick: () => app.codeView.open(n.file, n.line, {}), title: n.code || '' }, `${n.file}:${n.line}`), ' ', n.text))),
+      h('div', { class: 'small dim' }, 'コードの行を右クリック → 「この行にメモを書く」か Ctrl+K Ctrl+N（Vim のキーなら Space m）で書く。人の判断のファイルの lines に残り、次のエージェントが読む')));
+  }
+
   // 人の判断（全体）
   page.appendChild(h('h2', null, '人の判断'));
   const rv = app.getReview();
