@@ -68,17 +68,10 @@ export function renderSummary(el, app) {
 
   // 自分で確かめたほうがいい所
   const att = m.attention || [];
-  page.appendChild(h('h2', null, `自分で確かめたほうがいい所（${att.length}）`));
-  if (!att.length) page.appendChild(h('div', { class: 'empty' }, '目立つものは無い（無いことは正しさの証明ではない）'));
-  else
-    page.appendChild(
-      h('div', { class: 'card' },
-        h('ol', { class: 'list', style: { paddingLeft: '0' } },
-          // 重さは左の印の色だけで示し、文は普通の色で読ませる（全部を色付きの下線にしない）
-          att.slice(0, 30).map((a) => h('li', { class: `attn attn-${a.rank <= 1 ? 'high' : a.rank <= 2 ? 'mid' : 'low'}` },
-            a.target ? h('button', { class: 'attn-link', onclick: () => app.select(a.target), title: '押すと右に詳細' }, a.text) : a.text))),
-        att.length > 30 ? h('div', { class: 'small dim' }, `ほか ${att.length - 30} 件`) : null)
-    );
+  if (!att.length) {
+    page.appendChild(h('h2', null, '自分で確かめたほうがいい所（0）'));
+    page.appendChild(h('div', { class: 'empty' }, '目立つものは無い（無いことは正しさの証明ではない）'));
+  } else page.appendChild(attentionSection(app, att));
 
   // この答えの確かさ
   page.appendChild(h('h2', null, 'この調査の確かさと調べ残し'));
@@ -500,4 +493,91 @@ export function renderChecks(el, app) {
   const notices = m.docs.flatMap((d) => d.notices.map((n) => ({ ...n, doc: d.name })));
   page.appendChild(h('h2', null, `ツールの出力に付いていた注意（${notices.length}）`));
   page.appendChild(h('div', { class: 'card' }, h('ul', { class: 'list' }, notices.map((n) => h('li', { class: n.level === 'error' ? 'errline' : n.level === 'warn' ? 'warnline' : 'muted' }, h('span', { class: 'mono small dim' }, n.doc + '  '), toolText(n.text))))));
+}
+
+// 自分で確かめたほうがいい所。項目ごとに「見た」の印を付け、何件見たかを見出しに出す。
+// 印は人の判断のファイル（checked）に残るので、次のセッションのエージェントも何を見たかが分かる。
+// キー: j / k（↓ / ↑）で移る、Enter で右に詳細（場所があればコードも）、x か Space で見た・戻す
+function attentionSection(app, att) {
+  const shown = att.slice(0, 30);
+  const box = h('div');
+  const head = h('h2', null);
+  const bar = h('div', { class: 'attn-progress', role: 'progressbar', 'aria-label': '見た数' }, h('div', { class: 'attn-progress-fill' }));
+  const list = h('ol', { class: 'list attn-list', style: { paddingLeft: '0' }, 'aria-label': '自分で確かめたほうがいい所（j / k で移る、Enter で開く、x で見た）' });
+  const rows = shown.map((a, i) => {
+    const check = h('button', { class: 'attn-check', title: '見た・見ていないを切り替える（x）', 'aria-label': '見た', onclick: (ev) => {
+      ev.stopPropagation();
+      toggle(i);
+    } });
+    const text = a.target ? h('button', { class: 'attn-link', tabindex: '-1', onclick: () => open(i), title: '押すと右に詳細（Enter）' }, a.text) : h('span', { class: 'attn-text' }, a.text);
+    // 重さは左の印の色だけで示し、文は普通の色で読ませる（全部を色付きの下線にしない）
+    return h('li', { class: `attn attn-${a.rank <= 1 ? 'high' : a.rank <= 2 ? 'mid' : 'low'}`, tabindex: i === 0 ? '0' : '-1', 'data-i': String(i) }, check, text);
+  });
+  const sync = () => {
+    let done = 0;
+    rows.forEach((li, i) => {
+      const on = app.isChecked(shown[i]);
+      if (on) done++;
+      li.classList.toggle('attn-done', on);
+      const c = li.querySelector('.attn-check');
+      c.textContent = on ? '✓' : '';
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    clearEl(head);
+    head.append(`自分で確かめたほうがいい所（${att.length}）`, h('span', { class: `attn-count${done === shown.length ? ' attn-all' : ''}` }, done === shown.length ? `全部見た（${done}）` : `見た ${done} / ${shown.length}`));
+    bar.firstChild.style.width = `${shown.length ? (done / shown.length) * 100 : 0}%`;
+  };
+  const focusRow = (i) => {
+    const k = Math.max(0, Math.min(rows.length - 1, i));
+    rows.forEach((li, j) => li.setAttribute('tabindex', j === k ? '0' : '-1'));
+    rows[k].focus();
+    return k;
+  };
+  const toggle = (i) => {
+    app.toggleChecked(shown[i]);
+    sync();
+  };
+  // 押したとき・Enter は、選ぶだけでなく右の詳細も出す（しまっていると、何も起きないように見える）
+  const open = (i) => {
+    const a = shown[i];
+    if (!a.target) return;
+    app.select(a.target);
+    app.wb.reveal('details');
+    // 根拠の行をコードの欄で開く（確かめるのは、その行）
+    if (a.target.type !== 'cuts') {
+      app.keepSelUntil = Date.now() + 1500;
+      app.openCodeFor(a.target);
+    }
+    requestAnimationFrame(() => rows[i] && rows[i].focus());
+  };
+  list.addEventListener('keydown', (ev) => {
+    const li = ev.target.closest && ev.target.closest('li.attn');
+    if (!li || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    const i = Number(li.dataset.i);
+    const k = ev.key;
+    if (k === 'j' || k === 'ArrowDown') focusRow(i + 1);
+    else if (k === 'k' || k === 'ArrowUp') focusRow(i - 1);
+    else if (k === 'Home' || k === 'g') focusRow(0);
+    else if (k === 'End' || k === 'G') focusRow(rows.length - 1);
+    else if (k === 'Enter') open(i);
+    else if (k === 'x' || k === ' ') {
+      toggle(i);
+      // 見たら次の見ていない項目へ（Langfuse の注釈の列と同じ流れ）
+      if (app.isChecked(shown[i])) {
+        const next = shown.findIndex((a, j) => j > i && !app.isChecked(a));
+        if (next >= 0) focusRow(next);
+      }
+    } else if (k === 'n') {
+      const next = shown.findIndex((a, j) => j > i && !app.isChecked(a));
+      focusRow(next >= 0 ? next : shown.findIndex((a) => !app.isChecked(a)));
+    } else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  });
+  rows.forEach((li) => list.appendChild(li));
+  sync();
+  box.append(head, h('div', { class: 'card' }, bar, list,
+    h('div', { class: 'small dim attn-keys' }, 'j / k で移る・Enter で詳細・x で見た（次の見ていない所へ進む）・n で次の見ていない所。見たあとで中身が変わった項目は、見ていないに戻る'),
+    att.length > 30 ? h('div', { class: 'small dim' }, `ほか ${att.length - 30} 件`) : null));
+  return box;
 }

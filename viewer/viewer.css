@@ -703,6 +703,20 @@ svg .node .pill rect { fill: currentColor; fill-opacity: 0.16; stroke: none; }
 .attn-mid::before { background: var(--medium); }
 .attn-link { border: 0; background: none; padding: 0; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .attn-link:hover { text-decoration: underline; text-decoration-color: var(--dim); }
+/* 見た印と進み具合 */
+.attn-list li.attn { display: flex; gap: 8px; align-items: flex-start; outline: none; border-radius: 4px; }
+.attn-list li.attn:focus-visible, .attn-list li.attn:focus { box-shadow: 0 0 0 2px var(--accent); }
+.attn-check { flex: none; width: 16px; height: 16px; margin-top: 0.22em; padding: 0; border: 1px solid var(--dim); border-radius: 3px; background: none; color: var(--high); font: 700 12px/14px var(--font-ui); text-align: center; cursor: pointer; }
+.attn-check:hover { border-color: var(--accent); }
+.attn-done .attn-check { border-color: var(--high); }
+.attn-done .attn-link, .attn-done .attn-text { color: var(--dim); }
+.attn-done::before { opacity: 0.35; }
+.attn-count { margin-left: 10px; font: 600 12px var(--font-ui); color: var(--muted); }
+.attn-count.attn-all { color: var(--high); }
+.attn-progress { height: 3px; border-radius: 2px; background: var(--line, rgba(127, 127, 127, 0.2)); margin: 0 0 8px; overflow: hidden; }
+.attn-progress-fill { height: 100%; width: 0; background: var(--high); transition: width 0.2s; }
+.attn-keys { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .attn-progress-fill { transition: none; } }
 .sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .code-bar .icon-btn { width: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--muted); }
 .code-bar .icon-btn:hover { background: var(--panel-2); color: var(--ink); }

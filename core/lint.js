@@ -125,6 +125,15 @@ export function lintModel(model, docs) {
 
 // 人が自分で確かめたほうがいい所を、重い順に並べる。
 // target は画面で選ぶもの: { type: 'edge' | 'node' | 'claim' | 'cuts', id | ids }
+// 「自分で確かめたほうがいい所」の 1 項目を見分けるキー（文から作る）。人の「見た」の印はこれで覚える。
+// 文が変われば（理由・数・段が変われば）別のキーになるので、見たあとで変わった項目は見ていないことになる
+export function attentionKey(item) {
+  let h = 5381;
+  const s = String(item.text || '');
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return `a${h.toString(36)}`;
+}
+
 export function attentionList(model) {
   const out = [];
   const add = (rank, text, target) => out.push({ rank, text, target });

@@ -903,7 +903,12 @@ function normReview(doc, v) {
       if (Object.keys(e).length) scenes[key] = { ...e, at: str(sc.at) };
     }
   }
-  doc.review = { title: str(v.title), general: str(v.general), claims, questions, nodes, scenes, updated: str(v.updated) };
+  // 自分で確かめたほうがいい所のうち、人が「見た」と付けたもの（キーは attentionKey）
+  const checked = {};
+  if (isObj(v.checked)) {
+    for (const [key, c] of Object.entries(v.checked)) if (isObj(c) && /^a[0-9a-z]+$/.test(key)) checked[key] = { text: str(c.text), at: str(c.at) };
+  }
+  doc.review = { title: str(v.title), general: str(v.general), claims, questions, nodes, scenes, checked, updated: str(v.updated) };
 }
 
 // ---- targets（関数ポインタのメンバーに入れている関数） ----

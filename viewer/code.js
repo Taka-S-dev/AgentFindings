@@ -244,6 +244,8 @@ export class CodeView {
     });
     // 関数の中へ移ったら、図にあるならそのノードを選ぶ
     r.on('scopeChange', (ev) => {
+      // 矢印や主張の根拠の行を開いた直後は、選んだもの（矢印・主張）を関数に置き換えない
+      if (this.app.keepSelUntil && Date.now() < this.app.keepSelUntil) return;
       const fn = [...ev.scopes].reverse().find((s) => s.kind === 'function');
       if (!fn) return;
       const n = this.app.model.nodes.find((x) => !x.ambiguous && x.name === fn.name && x.file === r.uri);

@@ -234,3 +234,16 @@ test('targets: by_position の場所（ファイルと行の並び）を線の�
   assert.equal(byName('ssl3_read'), 'ssl');
   assert.equal(byName('memmove'), '', '定義の見つからない関数は「場所が分からない」のまま（根拠の行は呼ぶ側のファイル）');
 });
+
+test('自分で確かめたほうがいい所の「見た」は文から作るキーで覚え、Markdown にも [x] で残る', async () => {
+  const { attentionKey } = await import('../core/lint.js');
+  const demo = buildModel(ex('demo'));
+  const first = demo.attention[0];
+  assert.equal(attentionKey(first), attentionKey({ text: first.text }), '同じ文なら同じキー');
+  assert.notEqual(attentionKey(first), attentionKey({ text: `${first.text}（変わった）` }), '文が変われば別のキー（見ていないに戻る）');
+  const review = normalizeValue('dr', 'agentfindings.review.json', { agentfindings: 'review/1', checked: { [attentionKey(first)]: { text: first.text, at: '2026-12-08' }, bogus: { text: 'x' } } });
+  const md = modelToMarkdown(buildModel([...ex('demo'), review]));
+  assert.ok(md.includes(`- [x] ${first.text}`), '見た項目は [x]');
+  assert.ok(md.includes(`人が見た: 1 / `));
+  assert.ok(/- \[ \] /.test(md), '見ていない項目は [ ]');
+});

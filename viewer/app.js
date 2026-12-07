@@ -15,6 +15,7 @@ import { buildModel, reach } from '../core/model.js';
 import { normalizeText } from '../core/normalize.js';
 import { modelToMarkdown, freshnessLine, trustLine } from '../core/markdown.js';
 import { locText, condText, clip } from '../core/util.js';
+import { attentionKey } from '../core/lint.js';
 
 // 解説のつまみをドラッグするときの中身の種類（同じアプリの窓どうしでだけ読む）
 const PANE_MIME = 'application/x-agentfindings-pane';
@@ -1999,7 +2000,7 @@ export class App {
   }
 
   loadReview() {
-    const base = { agentfindings: 'review/1', title: this.model.title, general: '', claims: {}, questions: {}, nodes: {}, scenes: {}, updated: '' };
+    const base = { agentfindings: 'review/1', title: this.model.title, general: '', claims: {}, questions: {}, nodes: {}, scenes: {}, checked: {}, updated: '' };
     const fromModel = this.model.review;
     let local = null;
     try {
@@ -2008,11 +2009,13 @@ export class App {
       local = null;
     }
     // ファイルの判断を土台にし、この画面で後から付けたものを上に重ねる
-    const r = { ...base, ...(fromModel || {}), claims: { ...((fromModel && fromModel.claims) || {}) }, questions: { ...((fromModel && fromModel.questions) || {}) }, nodes: { ...((fromModel && fromModel.nodes) || {}) }, scenes: { ...((fromModel && fromModel.scenes) || {}) } };
+    const r = { ...base, ...(fromModel || {}), claims: { ...((fromModel && fromModel.claims) || {}) }, questions: { ...((fromModel && fromModel.questions) || {}) }, nodes: { ...((fromModel && fromModel.nodes) || {}) }, scenes: { ...((fromModel && fromModel.scenes) || {}) }, checked: { ...((fromModel && fromModel.checked) || {}) } };
     if (local && (!fromModel || (local.updated || '') >= (fromModel.updated || ''))) {
       Object.assign(r.claims, local.claims || {});
       Object.assign(r.questions, local.questions || {});
       Object.assign(r.nodes, local.nodes || {});
+      // 見た印: この画面で外したものは消す
+      if (local.checked) r.checked = { ...local.checked };
       // 場面: この画面で戻した（空にした）ものは消す
       for (const [k, v] of Object.entries(local.scenes || {})) {
         if (v && (v.hidden || v.title || v.verdict)) r.scenes[k] = v;
@@ -2045,6 +2048,19 @@ export class App {
           .catch(() => toast('保存できなかった'));
       }, 400);
     }
+  }
+
+  // 「自分で確かめたほうがいい所」の見た印。項目の文から作るキーで覚えるので、理由や数が変われば
+  // 別の項目になり、印は外れる（見たあとで中身が変わったものを、見たことにしない）
+  isChecked(item) {
+    return !!this.review.checked[attentionKey(item)];
+  }
+
+  toggleChecked(item) {
+    const k = attentionKey(item);
+    if (this.review.checked[k]) delete this.review.checked[k];
+    else this.review.checked[k] = { text: item.text, at: new Date().toISOString() };
+    this.saveReview();
   }
 
   setReviewClaim(id, patch) {

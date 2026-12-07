@@ -3,6 +3,7 @@
 
 import { locText, condText } from './util.js';
 import { CLAIM_STATUS, CONCLUSION_STATUS } from './investigation.js';
+import { attentionKey } from './lint.js';
 
 const CONF_JA = { high: 'high', medium: 'medium', low: 'low' };
 
@@ -46,7 +47,11 @@ export function modelToMarkdown(model) {
     out.push('');
     out.push('## 自分で確かめたほうがいい所');
     out.push('');
-    for (const a of att.slice(0, 20)) out.push(`- ${a.text}`);
+    // 人が見た項目は [x]（見たあとで中身が変わったものは [ ] に戻る）
+    const checked = (review && review.checked) || {};
+    const seen = att.slice(0, 20).filter((a) => checked[attentionKey(a)]).length;
+    if (seen) out.push(`人が見た: ${seen} / ${Math.min(att.length, 20)}`, '');
+    for (const a of att.slice(0, 20)) out.push(`- [${checked[attentionKey(a)] ? 'x' : ' '}] ${a.text}`);
     if (att.length > 20) out.push(`- ほか ${att.length - 20} 件`);
   }
   if (review && review.general) {
