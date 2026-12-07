@@ -1458,6 +1458,51 @@ export class App {
     this.applyMarks();
   }
 
+  // 経路を、コードの上で 1 段ずつ見る（CodeQL の経路の手順と同じ）。段 j は「j 番目の関数が j+1 番目を呼ぶ行」。
+  // 開いたファイルにある段には ①②③ の札を付け、今の段を目立たせる。図ではその経路を強調し、今の段を選ぶ
+  startRouteWalk(routeId, j = 0) {
+    const r = this.model.routes.find((x) => x.id === routeId);
+    if (!r || !r.found || r.steps.length < 2) return;
+    this.walk = { routeId, j: 0 };
+    this.routeEdges = new Set(r.edges.filter(Boolean));
+    this.focus = { nodes: new Set(r.nodes.filter(Boolean)), edges: this.routeEdges, label: `経路 ${r.from} → ${r.to}（確かさ ${r.confidence || '未評価'}）をコードで順に見ている` };
+    this.reachState = null;
+    this.walkTo(j);
+  }
+
+  walkTo(j) {
+    const w = this.walk;
+    const r = w && this.model.routes.find((x) => x.id === w.routeId);
+    if (!r) return;
+    const hops = r.steps.length - 1;
+    if (j < 0 || j >= hops) {
+      toast(j < 0 ? '経路の最初の段' : '経路の最後の段（ここから先は経路に無い）');
+      return;
+    }
+    w.j = j;
+    const s = r.steps[j];
+    const eid = r.edges[j];
+    this.keepBack = true;
+    this.fromCode = true;
+    try {
+      if (eid) this.select({ type: 'edge', id: eid });
+    } finally {
+      this.fromCode = false;
+      this.keepBack = false;
+    }
+    this.keepSelUntil = Date.now() + 1500;
+    if (s.file) this.codeView.open(s.file, s.line || 1, {});
+    else toast(`${s.func} のファイルが分からないので、コードは開けない`);
+    this.codeView.applyWalk();
+    this.codeView.renderBar();
+  }
+
+  stopRouteWalk() {
+    this.walk = null;
+    this.codeView.applyWalk();
+    this.codeView.renderBar();
+  }
+
   showRouteInGraph(routeId) {
     const r = this.model.routes.find((x) => x.id === routeId);
     if (!r) return;

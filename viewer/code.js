@@ -238,6 +238,14 @@ export class CodeView {
       }
     });
     r.commands.register('agentfindings.note', () => r.doc && this.editNote(r.getCursor().line));
+    // 経路をコードで順に見ている間: Alt+↓ / Alt+↑（Vim のキーなら ] r / [ r）で次・前の段
+    const walking = () => !!this.app.walk;
+    r.commands.register('agentfindings.walkNext', () => this.app.walk && this.app.walkTo(this.app.walk.j + 1));
+    r.commands.register('agentfindings.walkPrev', () => this.app.walk && this.app.walkTo(this.app.walk.j - 1));
+    r.keymap.add('Alt+ArrowDown', 'agentfindings.walkNext', { when: walking });
+    r.keymap.add('Alt+ArrowUp', 'agentfindings.walkPrev', { when: walking });
+    r.keymap.add('] r', 'agentfindings.walkNext', { when: () => walking() && r.options.keymap === 'vim' });
+    r.keymap.add('[ r', 'agentfindings.walkPrev', { when: () => walking() && r.options.keymap === 'vim' });
     r.keymap.add('Mod+K Mod+N', 'agentfindings.note');
     // Vim のキーのときだけ Space m（ふつうのキーでは Space を待たせない）
     r.keymap.add('Space m', 'agentfindings.note', { when: () => r.options.keymap === 'vim' });
@@ -247,6 +255,7 @@ export class CodeView {
       ev.preventDefault();
       if (data.type === 'callout') this.toggleCallout(data.key, true);
       else if (data.type === 'note') this.editNote(data.line);
+      else if (data.type === 'walk') this.app.walkTo(data.j);
       else if (data.type === 'drift') {
         if (data.moved) r.navigate({ line: data.moved, ch: 0 }, { reason: 'drift' });
         else toast('近くにも同じ文の行が無い。索引のあとで書き換わったかもしれない');
@@ -264,6 +273,7 @@ export class CodeView {
     });
     r.on('documentChange', (ev) => {
       this.applyNotes();
+      this.applyWalk();
       this.renderBar();
       this.applyCallouts(this.pendingFocus);
       this.pendingFocus = null;
@@ -868,6 +878,20 @@ export class CodeView {
       this.bar.appendChild(h('button', { class: `code-notice n-${worst}`, title: `${notes.map((n) => n.text).join('\n')}\n押すと知らせの一覧`, 'aria-label': `このファイルの知らせ ${notes.length} 件`, onclick: () => this.app.toggleNotices() }, uiIcon(worst === 'warn' ? 'warn' : 'info', 13), String(notes.length)));
     }
     if (this.app.renderNotices) this.app.renderNotices();
+    // 経路をコードで順に見ている間は、どの経路の何段目かと、次・前・やめるのボタン
+    const w = this.app.walk;
+    const route = w && this.app.model && this.app.model.routes.find((x) => x.id === w.routeId);
+    if (route) {
+      const s = route.steps[w.j];
+      const hops = route.steps.length - 1;
+      this.bar.appendChild(h('div', { class: 'av-walk-bar', role: 'group', 'aria-label': '経路を順に見る' },
+        h('span', { class: 'av-walk-title', title: `経路 ${route.from} → ${route.to}` }, `経路 ${w.j + 1}/${hops} 段: ${s.func} → ${route.steps[w.j + 1].func}`),
+        h('span', { class: `badge b-${s.confidence || 'unrated'}` }, s.confidence || '未評価'),
+        route.weakest === w.j + 1 ? h('span', { class: 'small av-walk-weak' }, '一番弱い段') : null,
+        h('button', { class: 'btn small', disabled: w.j === 0, title: '前の段（Alt+↑・Vim は [ r）', onclick: () => this.app.walkTo(w.j - 1) }, '↑'),
+        h('button', { class: 'btn small', disabled: w.j >= hops - 1, title: '次の段（Alt+↓・Vim は ] r）', onclick: () => this.app.walkTo(w.j + 1) }, '↓'),
+        h('button', { class: 'btn small', title: '順に見るのをやめる', 'aria-label': 'やめる', onclick: () => this.app.stopRouteWalk() }, '×')));
+    }
     // 操作の説明は ? にまとめた。帯は、知らせとボタンだけにして、残りはつまみ
     this.bar.appendChild(h('span', { class: 'code-grip' }));
     // いまの場面にコードの吹き出しがあれば、まとめて開く・たたむ（1 つでもたたんでいれば「開く」）
@@ -939,6 +963,31 @@ export class CodeView {
         this.open(focus.file, focus.range[0]);
       }
     } else this.applyCallouts();
+  }
+
+  // ---- 経路をコードで順に見る（app.walk） ----
+
+  applyWalk() {
+    const r = this.reader;
+    if (!r || !r.doc) return;
+    const app = this.app;
+    const w = app.walk;
+    const route = w && app.model.routes.find((x) => x.id === w.routeId);
+    const decos = [];
+    if (route) {
+      route.steps.slice(0, -1).forEach((s, j) => {
+        if (s.file !== r.doc.uri || !s.line) return;
+        const conf = s.confidence || 'unrated';
+        const cur = j === w.j;
+        decos.push({
+          line: s.line,
+          className: cur ? 'av-walk-line' : '',
+          after: [{ text: `${'①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'[j] || `(${j + 1})`} ${s.func} → ${route.steps[j + 1].func}（${s.confidence || '未評価'}）`, className: `av-walk-chip b-${conf}${cur ? ' av-walk-cur' : ''}`, title: `経路の ${j + 1} 段目。押すとこの段へ`, data: { type: 'walk', j } }],
+          overview: { color: '#3794ff', lane: 'right' },
+        });
+      });
+    }
+    r.setDecorations('agentfindings:walk', decos, { uri: r.doc.uri });
   }
 
   // ---- コードの行への人のメモ ----

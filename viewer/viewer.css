@@ -1269,3 +1269,11 @@ svg .node .pill.b-stale rect { fill: none; stroke: color-mix(in srgb, var(--stal
 .av-note-input { width: 100%; box-sizing: border-box; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: 12.5px var(--font-ui); }
 .av-note-input:focus { outline: none; border-color: var(--accent); }
 .av-note-actions { display: flex; gap: 6px; margin-top: 6px; }
+
+/* 経路をコードで順に見る: 帯に何段目か、行に ①②③ の札（今の段は太く） */
+.av-walk-bar { display: flex; align-items: center; gap: 6px; min-width: 0; margin-right: 8px; font: 12px var(--font-ui); }
+.av-walk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font); }
+.av-walk-weak { color: var(--low); }
+.cr-line.av-walk-line { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cr-after .av-walk-chip { font: 600 11px var(--font-ui); border-radius: 9px; padding: 0 7px; margin-left: 10px; cursor: pointer; opacity: 0.7; }
+.cr-after .av-walk-chip.av-walk-cur { opacity: 1; box-shadow: 0 0 0 1.5px var(--accent); }

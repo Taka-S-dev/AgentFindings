@@ -263,6 +263,7 @@ export function renderRoutes(el, app, opts = {}) {
           r.viaPointers ? h('span', { class: 'badge b-pointer', title: '関数ポインタ・表・引数を通る段がある。行き先は実行時に決まる' }, '◇ ポインタ経由') : null,
           r.truncated ? h('span', { class: 'badge b-cut', title: '経路の探索を上限で止めた。ほかの経路があるかもしれない' }, '✂ 探索を打ち切り') : null,
           r.found ? h('button', { class: 'btn small', onclick: () => app.showRouteInGraph(r.id) }, '図で見る') : null,
+          r.found ? h('button', { class: 'btn small', title: '経路の段を 1 つずつ、呼んでいる行をコードで開いて見る（Alt+↓ / Alt+↑ で次・前、Vim のキーなら ] r / [ r）', onclick: () => app.startRouteWalk(r.id) }, 'コードで順に見る') : null,
           h('span', { class: 'small dim' }, app.docName(r.doc)))
       );
       if (r.found) {
