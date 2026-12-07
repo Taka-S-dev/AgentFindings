@@ -9,6 +9,7 @@
 
 import { el, clear } from './dom.js';
 import { eventStroke } from './keymap.js';
+import { useKind } from './text.js';
 
 let peekListWidth = 0;
 
@@ -90,8 +91,8 @@ export class PeekWidget {
       this.child.commands.register(`peekAction${i}`, () => this.runAction(a, this.child.location()));
       this.child.keymap.add(a.key, `peekAction${i}`, { priority: 10 });
     });
-    this.child.commands.register('peekNext', () => this.select(this.index + 1));
-    this.child.commands.register('peekPrevious', () => this.select(this.index - 1));
+    this.child.commands.register('peekNext', () => this.step(1));
+    this.child.commands.register('peekPrevious', () => this.step(-1));
     this.child.commands.register('peekFocusList', () => this.listEl && this.listEl.focus());
     this.child.commands.register('peekClose', () => this.close());
     this.child.keymap.addAll({ F4: 'peekNext', 'Shift+F4': 'peekPrevious', 'Ctrl+N': 'peekNext', 'Ctrl+P': 'peekPrevious', Tab: 'peekFocusList', 'Shift+Tab': 'peekFocusList', 'Ctrl+W w': 'peekFocusList', 'Ctrl+W Ctrl+W': 'peekFocusList', 'Ctrl+W l': 'peekFocusList' }, { priority: 10 });
@@ -107,8 +108,8 @@ export class PeekWidget {
         this._wAt = ctrl && lk === 'w' && !afterW ? Date.now() : 0;
         let cact = null;
         if (afterW && (lk === 'w' || lk === 'h')) cact = () => this.child.focus();
-        else if (ctrl && lk === 'n') cact = () => this.select(this.index + 1);
-        else if (ctrl && lk === 'p') cact = () => this.select(this.index - 1);
+        else if (ctrl && lk === 'n') cact = () => this.step(1);
+        else if (ctrl && lk === 'p') cact = () => this.step(-1);
         else if (this._wAt) cact = () => {};
         if (cact) {
           ev.preventDefault();
@@ -131,8 +132,8 @@ export class PeekWidget {
         const gg = vim && k === 'g' && this._gAt && Date.now() - this._gAt < 1000;
         this._gAt = vim && k === 'g' && !gg ? Date.now() : 0;
         let act = null;
-        if (k === 'ArrowDown' || k === 'F4' && !ev.shiftKey || vim && k === 'j') act = () => this.select(this.index + 1);
-        else if (k === 'ArrowUp' || k === 'F4' && ev.shiftKey || vim && k === 'k') act = () => this.select(this.index - 1);
+        if (k === 'ArrowDown' || k === 'F4' && !ev.shiftKey || vim && k === 'j') act = () => this.step(1);
+        else if (k === 'ArrowUp' || k === 'F4' && ev.shiftKey || vim && k === 'k') act = () => this.step(-1);
         else if (k === 'Home' || gg) act = () => this.select(0);
         else if (k === 'End' || vim && k === 'G') act = () => this.select(last);
         else if (k === 'Enter' || vim && k === 'o') act = () => this.openSelected();
@@ -144,7 +145,7 @@ export class PeekWidget {
         ev.stopPropagation();
         act();
       });
-      this._renderList();
+      this._renderList().then(() => this._renderUses());
     }
     this.select(0);
     // Make the whole panel visible
@@ -177,7 +178,12 @@ export class PeekWidget {
     });
     clear(this.listEl);
     this.items = [];
+    this.kinds = [];
     let loaded = 0;
+    // References: how each line uses the name (write / & / call / read), as chips that narrow the list
+    const refs = this.opts.kind === 'references' && this.opts.title;
+    const bar = refs ? el('div', { class: 'cr-peek-uses', title: r.t('useGuess') }) : null;
+    if (bar) this.listEl.appendChild(bar);
     for (const [uri, list] of groups) {
       const name = uri.split('/').pop();
       const dir = uri.slice(0, uri.length - name.length).replace(/\/$/, '');
@@ -193,12 +199,46 @@ export class PeekWidget {
       }
       for (const { l, i } of list) {
         const text = l.preview != null ? String(l.preview) : doc ? doc.getLine(l.line) : '';
+        const kind = refs ? useKind(text, this.opts.title, l.ch) : '';
+        this.kinds[i] = kind;
         const item = el('div', { class: 'cr-peek-item', role: 'option', 'aria-selected': i === this.index ? 'true' : 'false', title: `${uri}:${l.line}`, onclick: () => this.select(i), ondblclick: () => this.openSelected() },
+          kind ? el('span', { class: `cr-use cr-use-${kind}`, title: r.t(`use_${kind}`) }, r.t(`useShort_${kind}`)) : null,
           el('span', { class: 'cr-peek-ln' }, String(l.line)), ...markText(text.trim(), this.opts.title));
         this.items[i] = item;
         this.listEl.appendChild(item);
       }
     }
+  }
+
+  // Draw the chips of the uses (only kinds that occur), and show the rows of the chosen kind
+  _renderUses() {
+    const bar = this.listEl && this.listEl.querySelector('.cr-peek-uses');
+    if (!bar) return;
+    const r = this.r;
+    clear(bar);
+    const count = {};
+    for (const k of this.kinds) if (k) count[k] = (count[k] || 0) + 1;
+    for (const k of ['write', 'addr', 'call', 'read', 'decl']) {
+      if (!count[k]) continue;
+      bar.appendChild(el('button', { class: `cr-use-chip cr-use-${k}`, 'aria-pressed': this.useFilter === k ? 'true' : 'false', title: `${r.t(`use_${k}`)}. ${r.t('useGuess')}`, onclick: () => this.filterUse(this.useFilter === k ? '' : k) }, `${r.t(`useShort_${k}`)} ${r.t(`useName_${k}`)} ${count[k]}`));
+    }
+  }
+
+  filterUse(kind) {
+    this.useFilter = kind;
+    this.items.forEach((it, i) => it && (it.hidden = !!kind && this.kinds[i] !== kind));
+    this._renderUses();
+    if (kind && this.kinds[this.index] !== kind) this.step(1);
+  }
+
+  // The next or previous place, skipping rows hidden by the use filter
+  step(d) {
+    const n = this.locations.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (((this.index + d * k) % n) + n) % n;
+      if (!this.useFilter || this.kinds[i] === this.useFilter) return this.select(i);
+    }
+    return undefined;
   }
 
   async select(i) {

@@ -244,6 +244,16 @@ export const READER_CSS = `
 .cr-peek-list .cr-peek-item { padding: 1px 8px 1px 20px; font: 12px/1.6 var(--cr-font); white-space: pre; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .cr-peek-list .cr-peek-item[aria-selected="true"] { background: rgba(55, 148, 255, 0.28); }
 .cr-peek-list .cr-peek-item:hover { background: var(--cr-hover-row); }
+/* How each reference uses the name (a guess from the text): write stands out, read stays quiet */
+.cr-peek-uses { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--cr-widget-border); position: sticky; top: 0; background: var(--cr-widget-bg); z-index: 1; }
+.cr-use-chip { font: 11px var(--cr-ui-font); padding: 0 7px; border-radius: 9px; border: 1px solid var(--cr-widget-border); background: none; color: var(--cr-fg); cursor: pointer; }
+.cr-use-chip[aria-pressed="true"] { background: rgba(55, 148, 255, 0.28); border-color: var(--cr-accent); }
+.cr-peek-item .cr-use { display: inline-block; width: 1.6em; margin-right: 4px; font: 600 10.5px var(--cr-ui-font); text-align: center; border-radius: 3px; }
+.cr-use-write { color: #ff7a90; } .cr-peek-item .cr-use-write { background: rgba(255, 122, 144, 0.16); }
+.cr-use-addr { color: #e8a25c; } .cr-peek-item .cr-use-addr { background: rgba(232, 162, 92, 0.16); }
+.cr-use-call { color: #4fc1ff; }
+.cr-use-read, .cr-use-decl { color: var(--cr-muted); }
+.cr-theme-light .cr-use-write { color: #c4223f; } .cr-theme-light .cr-use-addr { color: #a35a0a; } .cr-theme-light .cr-use-call { color: #0a6fb8; }
 .cr-peek-list .cr-peek-item .cr-peek-ln { color: var(--cr-muted); margin-right: 8px; }
 .cr-peek-hit { background: var(--cr-peek-match); }
 .cr-peek-current { box-shadow: inset 3px 0 0 var(--cr-peek-border); }

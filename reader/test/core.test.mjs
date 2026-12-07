@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Emitter, Disposable } from '../src/events.js';
-import { TextDocument } from '../src/text.js';
+import { TextDocument, useKind } from '../src/text.js';
 import { compileLanguage, LineTokenizer, tokenizeLine } from '../src/monarch.js';
 import { C_LANGUAGE, PYTHON_LANGUAGE, JS_LANGUAGE, languageForPath } from '../src/languages.js';
 import { analyzeStructure, scopesAt } from '../src/structure.js';
@@ -463,4 +463,33 @@ test('LineMarks: toggle a line with its text, list by file, move a mark, clear o
   m.clear();
   assert.equal(m.size, 0);
   assert.equal(changes, 5);
+});
+
+test('useKind: how a line uses a name, from its text', () => {
+  const cases = [
+    ['  state = 3;', 'state', 'write'],
+    ['  s->state = ERR;', 'state', 'write'],
+    ['  len += n;', 'len', 'write'],
+    ['  count++;', 'count', 'write'],
+    ['  ++count;', 'count', 'write'],
+    ['  buf[i] = 0;', 'buf', 'write'],
+    ['  if (state == 3) return;', 'state', 'read'],
+    ['  x = a + count;', 'count', 'read'],
+    ['  init(&cfg);', 'cfg', 'addr'],
+    ['  p = &cfg;', 'cfg', 'addr'],
+    ['  if (a && cfg) {', 'cfg', 'read'],
+    ['  y = mask & flags;', 'flags', 'read'],
+    ['  return helper(x);', 'helper', 'call'],
+    ['  x = i++ + count;', 'count', 'read'],
+    ['  int len, left;', 'left', 'decl'],
+    ['  static struct ops *o = pick(n);', 'o', 'decl'],
+    ['int foo(int left)', 'left', 'decl'],
+    ['  else left = 3;', 'left', 'write'],
+    ['  return left;', 'left', 'read'],
+    ['  f(x, left);', 'left', 'read'],
+  ];
+  for (const [line, name, want] of cases) assert.equal(useKind(line, name), want, line);
+  // the column picks which occurrence counts
+  assert.equal(useKind('  a = a + 1;', 'a', 2), 'write');
+  assert.equal(useKind('  a = a + 1;', 'a', 6), 'read');
 });

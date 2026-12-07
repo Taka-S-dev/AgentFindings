@@ -141,3 +141,40 @@ export class TextDocument {
 export function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+// How a line uses a name, read from the text alone (no compiler): 'decl' (int x;), 'write' (x = …,
+// x += …, x++, ++x), 'addr' (&x), 'call' (x(…)), or 'read'. Member names (p->x = 1) count as the name.
+// A guess: writes inside a macro or through a pointer passed elsewhere are not seen.
+export function useKind(line, name, ch) {
+  const text = String(line || '');
+  const re = new RegExp(`(?<![A-Za-z0-9_$])${escapeRegExp(name)}(?![A-Za-z0-9_$])`, 'g');
+  let m = null;
+  let hit;
+  while ((hit = re.exec(text))) {
+    if (!m || (ch != null && Math.abs(hit.index - ch) < Math.abs(m.index - ch))) m = hit;
+    if (ch == null) break;
+  }
+  if (!m) return 'read';
+  const before = text.slice(0, m.index).replace(/\s+$/, '');
+  // skip an index or a member after the name: a[i] = …, s.x = …
+  let after = text.slice(m.index + name.length);
+  for (;;) {
+    const a = after.replace(/^\s+/, '');
+    const idx = /^\[[^\][]*\]/.exec(a);
+    if (idx) {
+      after = a.slice(idx[0].length);
+      continue;
+    }
+    after = a;
+    break;
+  }
+  // A declaration: a type (and earlier names of the same declaration) right before the name, at the
+  // start of the line or of a parameter: int len, left;  static struct ops *o = …;  f(int left)
+  const decl = /(?:^|[(,])\s*((?:(?:static|extern|const|volatile|register|unsigned|signed|struct|union|enum)\s+)*[A-Za-z_]\w*(?:\s*\*+\s*|\s+)(?:\**\s*[A-Za-z_]\w*\s*(?:\[[^\]]*\])?\s*(?:=[^,;()]*)?,\s*)*\**)\s*$/.exec(text.slice(0, m.index));
+  if (decl && /^(?:[;,=)[]|$)/.test(after) && !/^(?:return|else|case|goto|sizeof|do|if|while|for|switch)\b/.test(decl[1])) return 'decl';
+  if (/^(?:=(?!=)|\+=|-=|\*=|\/=|%=|&=|\|=|\^=|<<=|>>=|\+\+|--)/.test(after)) return 'write';
+  if (/(?:\+\+|--)$/.test(before) && !/[A-Za-z0-9_)\]]\s*(?:\+\+|--)$/.test(before)) return 'write';
+  if (/(?:^|[(,=;{}?:!|^~+\-*/%<>]|\breturn)\s*&$/.test(before) && !/&&$/.test(before)) return 'addr';
+  if (/^\(/.test(after)) return 'call';
+  return 'read';
+}
