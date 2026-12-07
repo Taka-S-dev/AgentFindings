@@ -389,6 +389,9 @@ export class GraphView {
       { dir: opts.dir, rankSep: 110, nodeSep: 22, lanes }
     );
     this.layout = lay;
+    this.drawnEdges = edges;
+    this.vertical = vertical;
+    this.navTrail = [];
     const gLanes = sv('g', { class: 'lanes' });
     const gEdges = sv('g', { class: 'edges' });
     const gStubs = sv('g', { class: 'stubs' });
@@ -515,7 +518,9 @@ export class GraphView {
       }
       g.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        this.handlers.onNode(n.id);
+        // Shift+クリック: 選んでいる関数からこの関数までの道を出す
+        if (ev.shiftKey && this.handlers.onNodePath) this.handlers.onNodePath(n.id);
+        else this.handlers.onNode(n.id);
       });
       g.addEventListener('dblclick', (ev) => {
         ev.stopPropagation();
@@ -525,6 +530,10 @@ export class GraphView {
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault();
           this.handlers.onNode(n.id);
+        } else if (ev.key.startsWith('Arrow') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this.navigate(n.id, ev.key);
         }
       });
       gNodes.appendChild(g);
@@ -620,6 +629,65 @@ export class GraphView {
       sv('title', null, `「要点だけ表示」で非表示にした、${dir === 'up' ? '呼ぶ側' : '呼ばれる側'}の関数 ${count} 個。押すと出す`),
       sv('rect', { x, y, width: tw, height: 14, rx: 7, style: { fill: 'var(--panel)', stroke: 'var(--line)' } }),
       sv('text', { x: x + 5, y: y + 10.5, style: { fill: 'var(--muted)' } }, label));
+  }
+
+  // キーで図をたどる。図の流れの向き（左から右なら →）で呼ばれる側へ、逆で呼ぶ側へ。描いた矢印だけを辿る。
+  // 行き先が何本もあれば、画面の上で今の関数にいちばん近いものへ（来た道を戻るときは来た関数へ）。
+  // 横の向き（左から右なら ↑↓）は、画面の上でその向きにいちばん近い関数へ
+  navigate(id, key) {
+    if (!this.layout) return;
+    const fwd = this.vertical ? 'ArrowDown' : 'ArrowRight';
+    const back = this.vertical ? 'ArrowUp' : 'ArrowLeft';
+    const center = (nid) => {
+      const p = this.layout.nodes.get(nid);
+      return p ? { x: p.x + p.w / 2, y: p.y + p.h / 2 } : null;
+    };
+    const here = center(id);
+    if (!here) return;
+    let to = null;
+    if (key === fwd || key === back) {
+      const forward = key === fwd;
+      const cands = [...new Set(this.drawnEdges.filter((e) => (forward ? e.from === id : e.to === id)).map((e) => (forward ? e.to : e.from)))].filter((x) => x !== id && this.nodeEls.has(x));
+      if (!cands.length) {
+        if (this.handlers.onNavEnd) this.handlers.onNavEnd(id, forward ? 'down' : 'up');
+        return;
+      }
+      // たどってきた道（どちらの向きでも）を戻るときは、来た関数へ
+      if (this.navTrail[this.navTrail.length - 1] !== id) this.navTrail = [id];
+      const prev = this.navTrail[this.navTrail.length - 2];
+      if (prev && cands.includes(prev)) {
+        to = prev;
+        this.navTrail.pop();
+      } else {
+        const cross = (nid) => {
+          const c = center(nid);
+          return this.vertical ? Math.abs(c.x - here.x) : Math.abs(c.y - here.y);
+        };
+        to = cands.sort((a, b) => cross(a) - cross(b))[0];
+        this.navTrail.push(to);
+      }
+    } else {
+      // 横の向き: その向きにある関数のうち、向きに沿った距離と、ずれの 2 倍の和が小さいもの
+      const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[key];
+      let best = Infinity;
+      for (const nid of this.nodeEls.keys()) {
+        if (nid === id) continue;
+        const c = center(nid);
+        const along = (c.x - here.x) * dx + (c.y - here.y) * dy;
+        if (along <= 1) continue;
+        const off = Math.abs((c.x - here.x) * dy) + Math.abs((c.y - here.y) * dx);
+        const score = along + off * 2;
+        if (score < best) {
+          best = score;
+          to = nid;
+        }
+      }
+      this.navTrail = to ? [to] : this.navTrail;
+    }
+    if (!to) return;
+    const el = this.nodeEls.get(to);
+    this.handlers.onNode(to);
+    if (el) el.focus({ preventScroll: true });
   }
 
   // 選んだ物と強調の印を付け直す（描き直さない）

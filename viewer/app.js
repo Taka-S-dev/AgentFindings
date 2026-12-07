@@ -1224,6 +1224,11 @@ export class App {
         }
       },
       onNode: (id) => this.select({ type: 'node', id }),
+      onNodePath: (id) => this.showPathTo(id),
+      onNavEnd: (id, dir) => {
+        const n = this.model.nodes.find((x) => x.id === id);
+        toast(`${n ? n.name : ''} の${dir === 'down' ? '呼ばれる側' : '呼ぶ側'}は、図に描いた矢印には無い（未調査・打ち切りの印があれば、その先は調べていない）`);
+      },
       onNodeDbl: (id) => this.focusNeighborhood(id),
       onEdge: (id) => this.select({ type: 'edge', id }),
       onCuts: (ids) => this.select({ type: 'cuts', ids }),
@@ -1305,6 +1310,12 @@ export class App {
         ], '戻す', () => this.clearHighlights()));
       } else if (this.focus && this.focus.label) {
         rows.push(row(this.focus.label, '戻す', () => this.clearHighlights()));
+        // 道は文字でもコピーできる（段ごとの確かさ付き。レビューやメモに貼る）
+        if (this.focus.pathText) rows.push(row('道を文字で', 'コピー', () => {
+          const t = this.focus.pathText;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => toast('道をコピーした（段ごとの確かさ付き）'), () => copyText(t));
+          else copyText(t);
+        }, '', this.focus.pathText));
       }
       // 図の上に重ねるので、短く 1 行に。くわしくは乗せたときに出す（隠した数は消さない）
       if (this.partialView && this.graphView && !this.graphView.fitted) rows.push(row(`${this.partialView} のまわりを拡大中`, '全体', () => this.fitGraph(), '', '全体を出すと文字が読めない大きさになるので、この関数のまわりを読める大きさで出している'));
@@ -1336,6 +1347,56 @@ export class App {
     this.legendEl.hidden = !show;
     this.legendBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
     localStorage.setItem('agentfindings.legend', show ? 'on' : 'off');
+  }
+
+  // 選んでいる関数から、Shift+クリックした関数までの道（図に描いた矢印だけを辿る）。
+  // 道が何本あっても全部を強調し、一番弱い段の確かさを出す（道の確かさは一番弱い段の確かさ）
+  showPathTo(id) {
+    const from = this.sel && this.sel.type === 'node' ? this.sel.id : null;
+    if (!from || from === id) {
+      this.select({ type: 'node', id });
+      toast('Shift+クリック: 先に関数を 1 つ選んでおくと、そこからこの関数までの道を出す');
+      return;
+    }
+    const { edges } = this.visible();
+    const name = (nid) => (this.model.nodes.find((x) => x.id === nid) || {}).name || '?';
+    let found = pathsBetween(edges, from, id);
+    let a = from;
+    let b = id;
+    if (!found.paths.length) {
+      // 逆向き（Shift+クリックしたほうが呼ぶ側）
+      const rev = pathsBetween(edges, id, from);
+      if (rev.paths.length) {
+        found = rev;
+        a = id;
+        b = from;
+      }
+    }
+    if (!found.paths.length) {
+      toast(`図に描いた矢印では、${name(from)} と ${name(id)} はつながらない（描いていない矢印や、関数ポインタの先は見えていない。「無い」ではない）`);
+      return;
+    }
+    const nodes = new Set();
+    const edgeIds = new Set();
+    for (const p of found.paths) {
+      for (const e of p) {
+        edgeIds.add(e.id);
+        nodes.add(e.from).add(e.to);
+      }
+    }
+    const rank = (e) => (!e.rated ? 0 : { low: 1, medium: 2, high: 3 }[e.confidence] || 0);
+    const all = [...edgeIds].map((eid) => edges.find((e) => e.id === eid));
+    const weakest = all.reduce((w, e) => (rank(e) < rank(w) ? e : w), all[0]);
+    const conf = weakest.rated ? weakest.confidence : '未評価';
+    this.routeEdges = edgeIds;
+    this.reachState = null;
+    this.focus = {
+      nodes,
+      edges: edgeIds,
+      label: `${name(a)} → ${name(b)} の道 ${found.paths.length}${found.capped ? '+' : ''} 本（${found.paths[0].length} 段から）。一番弱い段は ${name(weakest.from)} → ${name(weakest.to)}（${conf}）`,
+      pathText: found.paths.slice(0, 20).map((p) => [name(p[0].from), ...p.map((e) => `${e.rated ? e.confidence : '未評価'}→ ${name(e.to)}`)].join(' ')).join('\n'),
+    };
+    this.select({ type: 'edge', id: weakest.id });
   }
 
   clearHighlights() {
@@ -2601,4 +2662,40 @@ export function boot() {
   const config = read('av-config') || {};
   window.agentfindings = new App(model, config);
   window.agentfindingsExplain = explainApi(window.agentfindings);
+}
+
+// from から to までの道（矢印の並び）。短い順に、20 本・12 段まで（それより先は数えたことにしない: capped）
+function pathsBetween(edges, from, to) {
+  const out = new Map();
+  for (const e of edges) {
+    if (!out.has(e.from)) out.set(e.from, []);
+    out.get(e.from).push(e);
+  }
+  const paths = [];
+  let capped = false;
+  const queue = [[from, []]];
+  while (queue.length) {
+    const [at, path] = queue.shift();
+    if (at === to && path.length) {
+      paths.push(path);
+      if (paths.length >= 20) {
+        capped = queue.length > 0;
+        break;
+      }
+      continue;
+    }
+    if (path.length >= 12) {
+      capped = true;
+      continue;
+    }
+    for (const e of out.get(at) || []) {
+      if (path.some((p) => p.from === e.to) || e.to === from) continue;
+      queue.push([e.to, [...path, e]]);
+    }
+    if (queue.length > 20000) {
+      capped = true;
+      break;
+    }
+  }
+  return { paths, capped };
 }
