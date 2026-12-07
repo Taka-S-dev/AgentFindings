@@ -190,6 +190,8 @@ export class CodeView {
       wordHighlights: wordHighlightsFor(this.app),
       columnRulers: columnRulersFor(this.app),
       lineMarks: lineMarksFor(this.app),
+      // 前に開いたファイル（Vim の Space f r）。コードのフォルダごとに覚える
+      recentFiles: this.loadRecent(),
       // Vim の操作（hjkl・gg・/・s で一気に飛ぶ など）。既定で有効、帯のボタンで切り替え
       keymap: localStorage.getItem('agentfindings.keymap') || 'vim',
       fontSize: codeFontSize(),
@@ -204,8 +206,13 @@ export class CodeView {
         decorations: (ctx) => this.decorationsFor(ctx.doc),
         files: () => this.allFiles(),
         workspaceSymbols: (ctx) => this.workspaceSymbols(ctx),
+        // 打つたびに探す一覧（Vim の Space s g）。打ったとおりの文字で、文字コードは自動
+        // この関数を呼ぶ関数（Vim の Space j c）。呼び出し階層の欄と同じ索引から
+        callers: this.live ? (ctx) => this.callsOf({ item: { name: ctx.name, uri: ctx.uri, line: ctx.line }, direction: 'incoming', signal: ctx.signal }).then((v) => (v.items || []).filter((x) => x.uri).map((x) => ({ name: x.name || '（関数の外）', uri: x.uri, line: x.line, calls: x.calls || [], note: x.kind === 'reference' ? '呼ばずに名前を使う所（関数ポインタなど）' : '' }))) : null,
+        textSearch: this.live ? (ctx) => this.grep({ query: ctx.query, regex: false, caseSensitive: !!ctx.caseSensitive, wholeWord: false, include: [], exclude: [], paths: [], encoding: 'auto', max: ctx.max, signal: ctx.signal, onFile: ctx.onFile }) : null,
       },
     });
+    r.on('documentChange', () => this.saveRecent(r.recentFiles));
     // すべてのファイルから探す（Ctrl+Shift+F）は横の欄で
     r.commands.register('agentfindings.search', () => this.app.openSearch());
     r.keymap.add('Mod+Shift+F', 'agentfindings.search');
@@ -475,6 +482,35 @@ export class CodeView {
     this.calls.show({ name: fn.name, uri: fn.file, line: fn.line || 0 }, direction || this.calls.direction);
   }
 
+  // 前に開いたファイルは、コードのフォルダごとに 100 件まで覚える
+  loadRecent() {
+    try {
+      const all = JSON.parse(localStorage.getItem('agentfindings.recentFiles') || '{}');
+      const key = this.recentKey();
+      return key && Array.isArray(all[key]) ? all[key] : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // フォルダの書き方（\ と /、ドライブの大文字・小文字）が違っても同じフォルダとして覚える
+  recentKey() {
+    const root = this.app.model && this.app.model.root;
+    return root ? root.replace(/\\/g, '/').replace(/^[A-Z]:/, (d) => d.toLowerCase()) : '';
+  }
+
+  saveRecent(list) {
+    const root = this.recentKey();
+    if (!root) return;
+    try {
+      const all = JSON.parse(localStorage.getItem('agentfindings.recentFiles') || '{}');
+      all[root] = list.slice(0, 100);
+      localStorage.setItem('agentfindings.recentFiles', JSON.stringify(all));
+    } catch {
+      /* 覚えられなくても開くのには困らない */
+    }
+  }
+
   async callsOf({ item, direction, signal }) {
     const p = new URLSearchParams({ name: item.name, file: item.uri || '', line: String(item.line || 0), dir: direction === 'outgoing' ? 'out' : 'in' });
     const r = await fetch(this.inv(`/calls?${p}`), { signal, cache: 'no-store' });
@@ -525,6 +561,7 @@ export class CodeView {
   // 探した結果を、見つけたそばからファイルごとに受け取る
   async grep(q) {
     const p = new URLSearchParams({ q: q.query, regex: q.regex ? '1' : '0', case: q.caseSensitive ? '1' : '0', word: q.wholeWord ? '1' : '0', include: q.include.join(','), exclude: q.exclude.join(','), encoding: q.encoding || 'auto' });
+    if (q.max) p.set('max', String(q.max));
     for (const d of q.paths || []) p.append('path', d);
     const res = await fetch(this.inv(`/grep?${p}`), { signal: q.signal, cache: 'no-store' });
     const body = res.body.getReader();

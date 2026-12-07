@@ -113,3 +113,29 @@ export function defaultIcon(entry) {
   box.appendChild(svg([{ d: PAGE, class: 'cr-ex-p' }, { d: PAGE_FOLD, class: 'cr-ex-p' }]));
   return box;
 }
+
+// Small marks for the key hint after Space, as which-key shows them beside each key
+const KEY_ICON = {
+  search: [{ tag: 'circle', cx: '7', cy: '7', r: '4.2' }, { d: 'M10.2 10.2l3.6 3.6' }],
+  file: [{ d: 'M3.5 1.5h6l3 3v10h-9z' }, { d: 'M9.5 1.5v3h3' }],
+  mark: [{ d: 'M10.5 2.5l3 3-6.5 6.5h-3v-3z' }, { d: 'M2.5 14.5h11' }],
+  code: [{ d: 'M5.5 4.5l-3.5 3.5 3.5 3.5' }, { d: 'M10.5 4.5l3.5 3.5-3.5 3.5' }],
+  copy: [{ d: 'M5.5 5.5h8v8h-8z' }, { d: 'M10.5 5.5v-3h-8v8h3' }],
+  list: [{ d: 'M5.5 4h8M5.5 8h8M5.5 12h8' }, { d: 'M2.5 4h.5M2.5 8h.5M2.5 12h.5' }],
+  back: [{ d: 'M6 3.5l-3.5 3.5 3.5 3.5' }, { d: 'M2.5 7h7a4 4 0 0 1 0 8h-2' }],
+  jump: [{ d: 'M2.5 8h10' }, { d: 'M9 4.5l3.5 3.5-3.5 3.5' }],
+};
+
+export function keyIcon(name) {
+  const box = document.createElement('span');
+  box.className = `cr-ki cr-ki-${KEY_ICON[name] ? name : 'none'}`;
+  if (!KEY_ICON[name]) return box;
+  const s = svg(KEY_ICON[name], { size: '100%' });
+  s.setAttribute('fill', 'none');
+  s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '1.4');
+  s.setAttribute('stroke-linejoin', 'round');
+  s.setAttribute('stroke-linecap', 'round');
+  box.appendChild(s);
+  return box;
+}

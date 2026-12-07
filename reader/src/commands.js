@@ -116,7 +116,43 @@ export const VIM_KEYS = {
   'z t': 'cursorToTop',
   V: 'selectLine',
   y: 'copy',
+  // Space keys: find (f) and search (s) follow LazyVim's defaults (Space f g searches text here);
+  // highlight words and lines (h), jump while reading (j) and copy (y) are added for reading code.
+  // After Space, a hint lists the keys that can follow
+  'Space Space': 'quickOpen',
+  'Space f f': 'quickOpen',
+  'Space f r': 'recentFiles',
+  'Space f o': 'openFromClipboard',
+  'Space f g': 'grep',
+  'Space /': 'grep',
+  'Space s g': 'grep',
+  'Space s w': 'grepWord',
+  'Space s b': 'searchLines',
+  'Space s s': 'goToSymbol',
+  'Space s S': 'workspaceSymbols',
+  'Space s j': 'jumpList',
+  'Space s m': 'manageLineMarks',
+  'Space s k': 'commandList',
+  'Space s R': 'resumePicker',
+  'Space h h': 'toggleWordHighlight',
+  'Space h n': 'nextHighlight',
+  'Space h p': 'prevHighlight',
+  'Space h c': 'clearWordHighlights',
+  'Space h o': 'manageHighlights',
+  'Space h l': 'toggleLineMark',
+  'Space h j': 'nextLineMark',
+  'Space h k': 'prevLineMark',
+  'Space h L': 'clearLineMarks',
+  'Space j g': 'goToDefinition',
+  'Space j p': 'peekDefinition',
+  'Space j s': 'findReferences',
+  'Space j c': 'showCallers',
+  'Space j h': 'showCallHierarchy',
+  'Space y p': 'copyPathLine',
 };
+
+// Names for the groups of Space keys, shown in the hint after Space
+export const KEY_GROUPS = { 'Space f': 'groupFind', 'Space s': 'groupSearch', 'Space h': 'groupHighlight', 'Space j': 'groupJump', 'Space y': 'groupCopy' };
 
 export function registerDefaultCommands(r) {
   const c = r.commands;
@@ -268,6 +304,15 @@ export function registerDefaultCommands(r) {
   c.register('goToLine', () => r.quick.goToLine());
   c.register('quickOpen', () => r.quick.quickOpen());
   c.register('workspaceSymbols', () => r.quick.workspaceSymbols());
+  c.register('grep', () => r.quick.grep());
+  c.register('recentFiles', () => r.quick.recentFiles());
+  c.register('openFromClipboard', () => r.quick.openFromClipboard());
+  c.register('showCallers', () => r.quick.callers());
+  c.register('grepWord', () => r.quick.grepWord());
+  c.register('searchLines', () => r.quick.lines());
+  c.register('jumpList', () => r.quick.jumps());
+  c.register('commandList', () => r.quick.commands());
+  c.register('resumePicker', () => r.quick.resume());
   c.register('popTag', () => r.popTag());
   c.register('flash', () => r.flash.start());
   // The host shows the tree (CallTree): the reader says where and for which name

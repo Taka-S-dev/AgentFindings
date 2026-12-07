@@ -42,20 +42,27 @@ export class QuickPick {
   // spec: { placeholder, items: [{ label, detail?, kind?, kindClass?, swatch?, removable?, ... }] | (query) => items (may be async),
   //         onAccept(item, query), onPreview?(item), preview?(item) -> { uri, line } | null,
   //         onCancel?(), emptyText?, value?, filter?: false, debounce?: ms,
-  //         onDelete?(item): Delete or the row's × removes a removable item; the list stays open }
+  //         onDelete?(item): Delete or the row's × removes a removable item; the list stays open,
+  //         resume?(): opens the same list again (Space s R in Vim keys, then the last query and row come back),
+  //         limit?: rows drawn at most (1000), initialIndex?(rows, query): the row selected first }
   // An item's buttons: [{ label, title, key?, run(item) }] are drawn on its row. A button (or its key, such as
   // 'F8' or 'Shift+F8', on the selected row) runs without closing the list; where it moved the view is kept
-  // when the list closes
+  // when the list closes. An item's detailRanges ([{ start, end }] in detail) are marked, as the match of a search.
+  // Keys inside, as in Neovim pickers: Ctrl+J / Ctrl+N and Ctrl+K / Ctrl+P move, Ctrl+D / Ctrl+U move half a
+  // list, Ctrl+F / Ctrl+B scroll the preview, Ctrl+H / Ctrl+L scroll it sideways, Ctrl+Left / Ctrl+Right give
+  // it less or more width, Alt+P hides or shows it (the last two are kept for the lists opened after)
   show(spec) {
     this.close(false);
     const r = this.r;
     this.spec = spec;
+    this.shown = (this.shown || 0) + 1;
     this.saved = r.saveViewState();
     this.input = el('input', { type: 'text', placeholder: spec.placeholder || '', 'aria-label': spec.placeholder || '', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'true' });
     this.list = el('ul', { role: 'listbox' });
     this.previewEl = spec.preview ? el('div', { class: 'cr-quick-preview' }) : null;
     const body = el('div', { class: 'cr-quick-body' }, this.list, this.previewEl);
-    this.box = el('div', { class: `cr-widget cr-quick${spec.preview ? ' cr-quick-wide' : ''}` }, this.input, body);
+    this.box = el('div', { class: `cr-widget cr-quick${spec.preview ? ' cr-quick-wide' : ''}${spec.preview && this.previewHidden ? ' cr-quick-nopreview' : ''}` }, this.input, body);
+    if (spec.preview) this._applyShare();
     this.box.addEventListener('mousedown', (ev) => ev.stopPropagation());
     r.main.appendChild(this.box);
     // The list and the preview take the height the code area has, up to 640px, so the picker
@@ -83,21 +90,46 @@ export class QuickPick {
     const spec = this.spec;
     const seq = ++this.refreshSeq;
     const q = this.input.value;
+    const current = () => this.spec === spec && seq === this.refreshSeq; // a later keystroke wins
+    // A list that takes a while says so; one that comes in parts (items(q, { partial })) is drawn as
+    // the parts arrive, keeping the selected row
+    let drawn = false;
+    const busy = setTimeout(() => {
+      if (!current() || drawn) return;
+      clear(this.list);
+      this.list.appendChild(el('li', { class: 'cr-qempty' }, this.r.t('searching')));
+    }, 200);
+    const partial = (got) => {
+      if (!current()) return;
+      drawn = true;
+      this._draw(got, q, true);
+    };
     let items;
     try {
-      items = typeof spec.items === 'function' ? await spec.items(q) : spec.items || [];
+      items = typeof spec.items === 'function' ? await spec.items(q, { partial }) : spec.items || [];
     } catch (e) {
       items = [];
       this.r._error(e);
     }
-    if (this.spec !== spec || seq !== this.refreshSeq) return; // a later keystroke won
+    clearTimeout(busy);
+    if (!current()) return;
+    this._draw(items, q, drawn);
+  }
+
+  _draw(items, q, keep) {
+    const spec = this.spec;
     let rows;
     if (spec.filter === false) rows = items.map((item) => ({ item, positions: item.positions || [] }));
     else rows = q ? fuzzyFilter(q.replace(/^@/, ''), items, (x) => x.label) : items.map((item) => ({ item, positions: [] }));
+    if (rows.length > (spec.limit || 1000)) rows = rows.slice(0, spec.limit || 1000);
+    const had = keep && this.rows && this.rows.length && this.index >= 0;
+    const scroll = this.list.scrollTop;
     this.rows = rows;
-    this.index = rows.length ? 0 : -1;
+    const first = spec.initialIndex ? spec.initialIndex(rows, q) : 0;
+    this.index = rows.length ? Math.max(0, Math.min(rows.length - 1, had ? this.index : first || 0)) : -1;
     clear(this.list);
-    if (!rows.length) this.list.appendChild(el('li', { class: 'cr-qempty' }, spec.emptyText || this.r.t('noResults')));
+    const empty = typeof spec.emptyText === 'function' ? spec.emptyText(q) : spec.emptyText;
+    if (!rows.length) this.list.appendChild(el('li', { class: 'cr-qempty' }, empty || this.r.t('noResults')));
     rows.forEach((row, i) => {
       const it = row.item;
       const li = el('li', { role: 'option', 'aria-selected': i === this.index ? 'true' : 'false', title: it.title || null, onmousedown: (ev) => {
@@ -108,7 +140,7 @@ export class QuickPick {
       it.swatch != null ? el('span', { class: `cr-qswatch cr-pin-${it.swatch}` }) : null,
       it.kindShort ? el('span', { class: `cr-qk cr-qk-${it.kindShort}`, title: it.kind || null }, it.kindShort) : it.kind ? el('span', { class: 'cr-qkind' }, it.kind) : null,
       el('span', { class: 'cr-qname' }, highlight(it.label, row.positions)),
-      it.detail ? el('span', { class: 'cr-qdetail' }, it.detail) : null,
+      it.detail ? el('span', { class: 'cr-qdetail' }, it.detailRanges ? marked(it.detail, it.detailRanges) : it.detail) : null,
       ...(it.buttons || []).map((b, k) => el('button', { class: `cr-qbtn${k === 0 ? ' cr-qbtn-first' : ''}`, title: b.key ? `${b.title || b.label} (${b.key})` : b.title || b.label, 'aria-label': b.title || b.label, onmousedown: (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -121,7 +153,13 @@ export class QuickPick {
       } }, '×') : null);
       this.list.appendChild(li);
     });
-    if (spec.autoPreview !== false) this._preview();
+    const status = spec.status ? spec.status(q) : '';
+    if (status) this.list.appendChild(el('li', { class: 'cr-qempty cr-qstatus' }, status));
+    if (had) this.list.scrollTop = scroll;
+    else if (this.index > 0) this.list.children[this.index].scrollIntoView({ block: 'center' });
+    const sel = this.rows[this.index] ? this.rows[this.index].item : null;
+    if (spec.autoPreview !== false && !(had && sel === this.shownItem)) this._preview();
+    this.shownItem = sel;
   }
 
   _select(i, scroll = true) {
@@ -129,6 +167,7 @@ export class QuickPick {
     this.index = (i + this.rows.length) % this.rows.length;
     [...this.list.children].forEach((li, k) => li.setAttribute('aria-selected', k === this.index ? 'true' : 'false'));
     if (scroll) this.list.children[this.index].scrollIntoView({ block: 'nearest' });
+    this.shownItem = this.rows[this.index].item;
     this._preview();
   }
 
@@ -172,6 +211,36 @@ export class QuickPick {
   }
 
   _key(ev) {
+    const ctrl = ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey;
+    const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+    const half = () => Math.max(1, Math.floor(this.list.clientHeight / ((this.list.firstElementChild && this.list.firstElementChild.offsetHeight) || 20) / 2));
+    const pv = this.previewEl && !this.previewHidden ? this.previewEl : null;
+    const act = ctrl && {
+      j: () => this._select(this.index + 1),
+      n: () => this._select(this.index + 1),
+      k: () => this._select(this.index - 1),
+      p: () => this._select(this.index - 1),
+      d: () => this._select(Math.min(this.rows.length - 1, this.index + half())),
+      u: () => this._select(Math.max(0, this.index - half())),
+      f: () => pv && (pv.scrollTop += pv.clientHeight / 2),
+      b: () => pv && (pv.scrollTop -= pv.clientHeight / 2),
+      h: () => pv && (pv.scrollLeft -= pv.clientWidth / 4),
+      l: () => pv && (pv.scrollLeft += pv.clientWidth / 4),
+      ArrowLeft: () => this._resizePreview(-0.05),
+      ArrowRight: () => this._resizePreview(0.05),
+    }[k];
+    if (act && this.rows) {
+      ev.preventDefault();
+      act();
+      return;
+    }
+    if (ev.altKey && !ev.ctrlKey && !ev.metaKey && k === 'p' && this.previewEl) {
+      ev.preventDefault();
+      this.previewHidden = !this.previewHidden;
+      this.box.classList.toggle('cr-quick-nopreview', this.previewHidden);
+      if (!this.previewHidden) this._preview();
+      return;
+    }
     if (ev.key === 'ArrowDown') {
       ev.preventDefault();
       this._select(this.index + 1);
@@ -240,9 +309,36 @@ export class QuickPick {
     this.r.focus();
   }
 
+  // The preview's share of the width, between a fifth and nine tenths
+  _resizePreview(d) {
+    if (!this.previewEl) return;
+    this.share = Math.min(0.9, Math.max(0.2, Math.round(((this.share || 0.58) + d) * 100) / 100));
+    this._applyShare();
+  }
+
+  _applyShare() {
+    const s = this.share || 0.58;
+    this.list.style.flex = `${1 - s} 1 0%`;
+    if (this.previewEl) this.previewEl.style.flex = `${s} 1 0%`;
+  }
+
+  // Open the last list again, with its query and selected row (Space s R in Vim keys)
+  async resume() {
+    const last = this.last;
+    if (!last) return this.r.showMessage(this.r.t('noPickerToResume'));
+    const shown = this.shown || 0;
+    await last.reopen();
+    if (!this.box || this.shown !== shown + 1) return;
+    this.input.value = last.query;
+    await this._refresh();
+    if (this.rows && this.rows.length) this._select(Math.min(last.index, this.rows.length - 1));
+    this.input.select();
+  }
+
   close(cancel, opts = {}) {
     if (!this.box) return;
     const spec = this.spec;
+    if (spec && spec.resume) this.last = { reopen: spec.resume, query: this.input.value, index: Math.max(0, this.index) };
     this.box.remove();
     this.box = null;
     this.spec = null;
@@ -332,6 +428,7 @@ export class QuickPick {
       filter: false,
       emptyText: items.length ? r.t('noResults') : r.t('noFiles'),
       preview: (item) => ({ uri: item.path, line: item.line || 1 }),
+      resume: () => this.quickOpen(),
       onAccept: (item) => item && r.open(item.path, { reason: 'quickOpen', line: item.line || undefined, ch: item.ch || 0 }),
     });
   }
@@ -358,6 +455,7 @@ export class QuickPick {
       placeholder: r.t('goToSymbolPlaceholder'),
       items,
       emptyText: items.length ? r.t('noResults') : r.t('noSymbols'),
+      resume: () => this.goToSymbol(),
       onPreview: (item) => item && r.reveal(item.sym.line, { align: 'center' }),
       onAccept: (item) => item && r.navigate({ line: item.sym.line, ch: Math.max(0, r.doc.getLine(item.sym.line).indexOf(item.sym.name)) }, { reason: 'goToSymbol' }),
     });
@@ -393,7 +491,192 @@ export class QuickPick {
       },
       emptyText: r.t('noResults'),
       preview: (item) => ({ uri: item.sym.uri, line: item.sym.line }),
+      resume: () => this.workspaceSymbols(),
       onAccept: (item) => item && r.navigate({ uri: item.sym.uri, line: item.sym.line, name: item.sym.name }, { reason: 'workspaceSymbol', tag: true }),
+    });
+  }
+
+  // Files opened before, newest first, the one shown now left out (Space f r)
+  recentFiles() {
+    const r = this.r;
+    const items = r.recentFiles.filter((u) => u !== r.uri).map((u) => ({ label: u.split('/').pop(), detail: u.includes('/') ? u.slice(0, u.lastIndexOf('/')) : '', path: u }));
+    this.show({
+      placeholder: r.t('recentPlaceholder'),
+      items,
+      emptyText: r.t('recentEmpty'),
+      preview: (item) => ({ uri: item.path, line: 1 }),
+      resume: () => this.recentFiles(),
+      onAccept: (item) => item && r.open(item.path, { reason: 'recent' }),
+    });
+  }
+
+  // Open the "file:line" copied to the clipboard (Space f o). The forms tools and AI answers print,
+  // as in Go to File; one file that fits opens at once, more are listed. Without access to the
+  // clipboard, the list opens for the text to be pasted
+  async openFromClipboard() {
+    const r = this.r;
+    let text = '';
+    try {
+      text = (await navigator.clipboard.readText()).trim().split(/\r?\n/)[0].trim();
+    } catch {
+      /* not allowed: paste it into the list */
+    }
+    if (!text) {
+      await this.quickOpen('');
+      if (this.input) this.input.placeholder = r.t('pastePathPlaceholder');
+      return;
+    }
+    await this.quickOpen(text);
+    if (this.rows && this.rows.length === 1 && this.rows[0].item.path) this._accept();
+  }
+
+  // The functions that call the name at the cursor, one row a call, from the 'callers' providers
+  // ({ name, uri, line, signal } -> [{ name, uri, line, calls: [{ line, ch?, endCh? }], note? }]) (Space j c)
+  async callers() {
+    const r = this.r;
+    if (!r.hasProvider('callers') || !r.doc) return;
+    const w = r.wordAt(r.sel.head);
+    if (!w) return r.showMessage(r.t('noWord'), r.sel.head);
+    const fn = [...r.scopesAt(r.sel.head.line)].reverse().find((s) => s.kind === 'function');
+    const got = await r.ask('callers', { reader: r, name: w.text, uri: r.uri, line: fn && fn.name === w.text ? fn.start : 0 });
+    const items = [];
+    for (const c of got) {
+      for (const site of c.calls && c.calls.length ? c.calls : [{ line: c.line }]) {
+        items.push({ label: c.name, detail: `${c.uri}:${site.line}${c.note ? '  ' + c.note : ''}`, kindShort: 'f', kind: 'function', uri: c.uri, line: site.line, ch: site.ch || 0 });
+      }
+    }
+    this.show({
+      placeholder: r.t('callersPlaceholder', w.text),
+      items,
+      emptyText: r.t('callersEmpty', w.text),
+      preview: (item) => ({ uri: item.uri, line: item.line }),
+      resume: () => this.callers(),
+      onAccept: (item) => item && r.navigate({ uri: item.uri, line: item.line, ch: item.ch }, { reason: 'callers', tag: true }),
+    });
+  }
+
+  // Search the text of all files as you type, from the 'textSearch' providers
+  // ({ query, caseSensitive, max, signal, onFile({ path, matches: [{ line, text, ranges }] }) } -> { capped? }).
+  // The words are found as written (no regular expression); a capital letter makes it match case.
+  grep(initial) {
+    const r = this.r;
+    if (!r.hasProvider('textSearch')) return;
+    let ac = null;
+    let capped = false;
+    this.show({
+      placeholder: r.t('grepPlaceholder'),
+      value: initial || '',
+      filter: false,
+      debounce: 150,
+      items: async (q, { partial }) => {
+        if (ac) ac.abort();
+        capped = false;
+        if (q.trim().length < 2) return [];
+        const mine = (ac = new AbortController());
+        const out = [];
+        let timer = null;
+        const got = await r.ask('textSearch', { reader: r, query: q, caseSensitive: /[A-Z]/.test(q), max: 500, signal: mine.signal, onFile: (f) => {
+          for (const m of f.matches || []) {
+            const text = String(m.text || '');
+            const lead = text.length - text.trimStart().length;
+            const ranges = (m.ranges || []).map((g) => ({ start: g.start - lead, end: g.end - lead })).filter((g) => g.end > 0);
+            const first = (m.ranges || [])[0];
+            out.push({ label: `${f.path}:${m.line}`, detail: text.trim().slice(0, 300), detailRanges: ranges, path: f.path, line: m.line, ch: first ? first.start : 0 });
+          }
+          // Show what has come so far, a few times a second
+          if (!timer) timer = setTimeout(() => {
+            timer = null;
+            if (!mine.signal.aborted) partial([...out]);
+          }, 120);
+        } });
+        clearTimeout(timer);
+        if (mine.signal.aborted) return out;
+        capped = got.some((x) => x && x.capped);
+        return out;
+      },
+      emptyText: (q) => (q.trim().length < 2 ? r.t('grepTypeMore') : r.t('noResults')),
+      preview: (item) => ({ uri: item.path, line: item.line }),
+      resume: () => this.grep(),
+      onAccept: (item) => item && r.open(item.path, { reason: 'grep', line: item.line, ch: item.ch }),
+      status: () => (capped ? r.t('grepCapped', 500) : ''),
+    });
+  }
+
+  // Search for the selected text, or the word at the cursor
+  grepWord() {
+    const r = this.r;
+    const sel = r.getSelectedText ? r.getSelectedText() : '';
+    const word = sel && !sel.includes('\n') ? sel : r.wordAt ? (r.wordAt(r.sel.head) || {}).text : '';
+    this.grep(word || '');
+  }
+
+  // The lines of this file, narrowed as you type; the cursor's line is selected first
+  lines() {
+    const r = this.r;
+    if (!r.doc) return;
+    const doc = r.doc;
+    const items = [];
+    for (let l = 1; l <= doc.lineCount; l++) {
+      const t = doc.getLine(l);
+      if (t.trim()) items.push({ label: t.trim().slice(0, 300), detail: `:${l}`, line: l });
+    }
+    const here = r.sel.head.line;
+    this.show({
+      placeholder: r.t('linesPlaceholder'),
+      items,
+      limit: 2000,
+      initialIndex: (rows, q) => (q ? 0 : Math.max(0, rows.findIndex((x) => x.item.line >= here))),
+      emptyText: r.t('noResults'),
+      resume: () => this.lines(),
+      onPreview: (item) => item && r.doc === doc && r.reveal(item.line, { align: 'center' }),
+      onAccept: (item) => item && r.doc === doc && r.navigate({ line: item.line, ch: Math.max(0, doc.getLine(item.line).search(/\S/)) }, { reason: 'lines' }),
+    });
+  }
+
+  // The places Back and Forward go through, newest first, the current one marked
+  async jumps() {
+    const r = this.r;
+    const here = r.doc ? r._historyEntry() : null;
+    const list = [...r.fwd.map((e) => ({ e, dir: 'fwd' })), ...(here ? [{ e: here, dir: 'here' }] : []), ...[...r.back].reverse().map((e) => ({ e, dir: 'back' }))];
+    const items = [];
+    for (const { e, dir } of list) {
+      let text = '';
+      try {
+        const d = e.uri === (r.doc && r.doc.uri) ? r.doc : await r.loadDocument(e.uri);
+        text = d ? d.getLine(e.line).trim().slice(0, 200) : '';
+      } catch {
+        /* the file could not be read: show the place without its text */
+      }
+      items.push({ label: `${e.uri.split('/').pop()}:${e.line}`, detail: text, title: `${e.uri}:${e.line}`, kindShort: dir === 'here' ? '●' : dir === 'fwd' ? '↑' : '↓', kind: r.t(dir === 'here' ? 'jumpHere' : dir === 'fwd' ? 'jumpForward' : 'jumpBack'), e });
+    }
+    this.show({
+      placeholder: r.t('jumpsPlaceholder'),
+      items,
+      initialIndex: (rows, q) => (q ? 0 : Math.max(0, rows.findIndex((x) => x.item.kindShort === '●'))),
+      emptyText: r.t('jumpsEmpty'),
+      preview: (item) => ({ uri: item.e.uri, line: item.e.line }),
+      resume: () => this.jumps(),
+      onAccept: (item) => item && r.navigate({ uri: item.e.uri, line: item.e.line, ch: item.e.ch || 0 }, { reason: 'jumps' }),
+    });
+  }
+
+  // Every command with a name, and its keys: Enter runs it
+  commands() {
+    const r = this.r;
+    const items = [];
+    for (const id of r.commands.map.keys()) {
+      const label = r.commandLabel(id);
+      if (!label) continue;
+      const keys = r.keymap.keysFor(id).join('   ');
+      items.push({ label, detail: keys, id });
+    }
+    items.sort((a, b) => a.label.localeCompare(b.label));
+    this.show({
+      placeholder: r.t('commandsPlaceholder'),
+      items,
+      emptyText: r.t('noResults'),
+      resume: () => this.commands(),
+      onAccept: (item) => item && setTimeout(() => r.runCommand(item.id), 0),
     });
   }
 }
@@ -414,6 +697,20 @@ function positionsOf(name, terms) {
     for (let k = 0; k < t.length; k++) out.push(i + k);
     pos = i + t.length;
   }
+  return out;
+}
+
+function marked(text, ranges) {
+  const out = [];
+  let p = 0;
+  for (const g of [...ranges].sort((a, b) => a.start - b.start)) {
+    const a = Math.max(p, g.start);
+    if (g.end <= a) continue;
+    if (a > p) out.push(text.slice(p, a));
+    out.push(el('mark', null, text.slice(a, g.end)));
+    p = g.end;
+  }
+  out.push(text.slice(p));
   return out;
 }
 

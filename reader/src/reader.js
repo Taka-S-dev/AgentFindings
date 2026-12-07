@@ -16,6 +16,7 @@ import { analyzeSteps, emptyStructure, scopesAt } from './structure.js';
 import { Layout } from './layout.js';
 import { Keymap, Commands, eventStroke } from './keymap.js';
 import { el, clear, caretFromPoint } from './dom.js';
+import { keyIcon } from './icons.js';
 import { installStyles } from './styles.js';
 import { MESSAGES_EN, format } from './i18n.js';
 import { HoverController } from './hover.js';
@@ -25,8 +26,18 @@ import { ContextMenu } from './menu.js';
 import { PeekWidget } from './peek.js';
 import { ScrollBar } from './scrollbar.js';
 import { FlashJump } from './flash.js';
-import { DEFAULT_KEYS, VIM_KEYS, registerDefaultCommands } from './commands.js';
+import { DEFAULT_KEYS, VIM_KEYS, KEY_GROUPS, registerDefaultCommands } from './commands.js';
 import { WordHighlights, ColumnRulers, LineMarks, HIGHLIGHT_COLORS } from './highlights.js';
+
+// Marks beside the keys in the hint after Space
+const KEY_GROUP_ICONS = { 'Space f': 'file', 'Space s': 'search', 'Space h': 'mark', 'Space j': 'code', 'Space y': 'copy' };
+const COMMAND_ICONS = {
+  quickOpen: 'file', recentFiles: 'back', openFromClipboard: 'copy', showCallers: 'code', grep: 'search', grepWord: 'search', searchLines: 'list', goToSymbol: 'code', workspaceSymbols: 'code',
+  jumpList: 'back', manageLineMarks: 'list', manageHighlights: 'list', commandList: 'list', resumePicker: 'back',
+  toggleWordHighlight: 'mark', nextHighlight: 'jump', prevHighlight: 'jump', clearWordHighlights: 'mark',
+  toggleLineMark: 'mark', nextLineMark: 'jump', prevLineMark: 'jump', clearLineMarks: 'mark',
+  goToDefinition: 'code', peekDefinition: 'code', findReferences: 'search', showCallHierarchy: 'code', copyPathLine: 'copy',
+};
 
 const DEFAULTS = {
   theme: 'dark',
@@ -61,6 +72,9 @@ const DEFAULTS = {
   columnRulers: null,
   // Lines marked quickly (a LineMarks), across files, shared like wordHighlights
   lineMarks: null,
+  // Files opened before, newest first (the reader adds each file it shows; read it back from
+  // reader.recentFiles to keep it, as on 'documentChange')
+  recentFiles: [],
 };
 
 let readerSeq = 0;
@@ -73,9 +87,11 @@ export class CodeReader {
     this.parent = options.parent || null;
     this.options = { ...DEFAULTS, ...options, hover: { ...DEFAULTS.hover, ...(options.hover || {}) } };
     this.msg = { ...MESSAGES_EN, ...(this.options.messages || {}) };
+    this.recentFiles = [...(this.options.recentFiles || [])];
     this.events = new Emitter((e) => this._error(e));
     this.commands = new Commands();
     this.keymap = new Keymap();
+    this.keymap.onReset = () => this._hideKeyHint();
     this.providers = this.parent ? this.parent.providers : new Map();
     this.docCache = this.parent ? this.parent.docCache : new Map();
     this.disposables = [];
@@ -208,6 +224,86 @@ export class CodeReader {
     return out;
   }
 
+  // A command's name for lists and hints ('' for one with no name, such as the cursor moves)
+  commandLabel(id) {
+    const own = this.msg[`cmd_${id}`];
+    if (own != null) return own;
+    return this.commands.has(id) && typeof this.msg[id] === 'string' ? this.msg[id] : '';
+  }
+
+  // Inside a chord of keys (after Space in Vim keys), a panel lists the keys that can follow, as
+  // which-key does in Neovim; it waits longer for the next key while it is shown
+  // Commands first, then groups; letters (a before A) before signs, Space last, as which-key orders them
+  _showKeyHint(now) {
+    clearTimeout(this._keyHintTimer);
+    const open = now || !!this._keyHintEl;
+    this._hideKeyHint(true);
+    const seq = [...this.keymap.pending];
+    const show = () => {
+      if (this.keymap.pending.join(',') !== seq.join(',')) return;
+      const next = this.keymap.continuations(seq, this._keyContext());
+      if (!next.length) return;
+      const head = this.keymap.label(seq);
+      const rank = (k) => (/^[a-z]$/i.test(k) ? [0, k.toLowerCase(), k === k.toUpperCase() ? 1 : 0] : k.length === 1 ? [1, k, 0] : [2, k, 0]);
+      const order = (a, b) => {
+        const x = rank(a);
+        const y = rank(b);
+        return x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2];
+      };
+      const rows = next.map((c) => {
+        const group = !c.binding;
+        const id = group ? `${head} ${c.label}` : c.binding.command;
+        return {
+          key: c.label === 'Space' ? '␣' : c.label,
+          raw: c.label,
+          group,
+          icon: group ? KEY_GROUP_ICONS[id] : COMMAND_ICONS[id],
+          // without the menu's trailing … (the hint names what the key does, not a menu entry)
+          text: group ? `+${this.t(KEY_GROUPS[id] || '') || '…'}` : (this.commandLabel(id) || id).replace(/…$/, ''),
+        };
+      }).sort((a, b) => a.group - b.group || order(a.raw, b.raw));
+      const box = el('div', { class: 'cr-widget cr-keyhint', role: 'status' },
+        el('div', { class: 'cr-keyhint-head' }, head),
+        el('div', { class: 'cr-keyhint-list' }, rows.map((x) => el('div', { class: `cr-keyhint-row${x.group ? ' cr-keyhint-group' : ''}` },
+          el('kbd', null, x.key), el('span', { class: 'cr-keyhint-arrow' }, '→'), keyIcon(x.icon), el('span', { class: 'cr-keyhint-text' }, x.text)))),
+        el('div', { class: 'cr-keyhint-foot' }, el('kbd', null, 'Esc'), ` ${this.t('keyHintClose')}`, seq.length > 1 ? el('kbd', null, '⌫') : null, seq.length > 1 ? ` ${this.t('keyHintBack')}` : null));
+      // On the page's layer (as the menu), held to the code area's bottom right corner, so a short
+      // pane does not cut it: it grows upward over what is above
+      const m = this.main.getBoundingClientRect();
+      box.style.position = 'fixed';
+      // Two sizes above the code text, so it reads at a glance over the code
+      const size = parseFloat(getComputedStyle(this.root).getPropertyValue('--cr-font-size')) || 13;
+      box.style.fontSize = `${Math.max(15, Math.round(size) + 2)}px`;
+      box.style.right = `${Math.max(4, window.innerWidth - m.right + 12)}px`;
+      box.style.bottom = `${Math.max(4, window.innerHeight - m.bottom + 10)}px`;
+      box.style.maxHeight = `${Math.max(160, m.bottom - 20)}px`;
+      this.menu._layer().appendChild(box);
+      this._keyHintEl = box;
+      this.keymap.hold(15000);
+    };
+    // Once the panel is up, the next level shows at once
+    if (open) show();
+    else this._keyHintTimer = setTimeout(show, 300);
+  }
+
+  // Backspace inside a chord goes back one key, as in which-key
+  _keyHintBack() {
+    const seq = this.keymap.pending.slice(0, -1);
+    if (!seq.length) {
+      this.keymap.reset();
+      return;
+    }
+    this.keymap.pending = seq;
+    this.keymap.hold(15000);
+    this._showKeyHint(true);
+  }
+
+  _hideKeyHint(keepTimer) {
+    if (!keepTimer) clearTimeout(this._keyHintTimer);
+    if (this._keyHintEl) this._keyHintEl.remove();
+    this._keyHintEl = null;
+  }
+
   runCommand(id, args) {
     const ev = this.emit('command', { id, args });
     if (ev.defaultPrevented) return undefined;
@@ -260,6 +356,7 @@ export class CodeReader {
     this.find.documentChanged();
     this._runDecorationProviders();
     this._updateCrumbs();
+    this.recentFiles = [doc.uri, ...this.recentFiles.filter((u) => u !== doc.uri)].slice(0, 100);
     this.emit('documentChange', { doc, uri: doc.uri });
     return doc;
   }
@@ -1834,13 +1931,20 @@ export class CodeReader {
       ev.preventDefault();
       return;
     }
+    if (stroke === 'Backspace' && this.keymap.pending.length) {
+      ev.preventDefault();
+      this._keyHintBack();
+      return;
+    }
     const r = this.keymap.resolve(stroke, this._keyContext());
+    if (!r || !r.pending) this._hideKeyHint();
     if (!r) {
       // Let the browser handle copy (Ctrl+C) itself
       return;
     }
     if (r.pending) {
       ev.preventDefault();
+      this._showKeyHint();
       return;
     }
     const b = r.binding;
@@ -1947,6 +2051,7 @@ export class CodeReader {
     const wh = this.wordHighlights;
     this.quick.show({
       placeholder: this.t('highlightsPlaceholder'),
+      resume: () => this.manageHighlights(),
       value: '',
       filter: false,
       emptyText: this.t('highlightsEmpty'),
@@ -2064,6 +2169,7 @@ export class CodeReader {
     const lm = this.lineMarks;
     this.quick.show({
       placeholder: this.t('lineMarksPlaceholder'),
+      resume: () => this.manageLineMarks(),
       emptyText: this.t('lineMarksEmpty'),
       items: () => {
         const out = lm.list.map((m) => ({ label: `${m.uri.split('/').pop()}:${m.line}`, detail: (m.text || '').trim().slice(0, 120), title: `${m.uri}:${m.line}`, mark: m, removable: true, kindShort: '◆' }));

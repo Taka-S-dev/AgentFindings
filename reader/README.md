@@ -46,6 +46,8 @@
 | 行の範囲を選ぶ | 行番号を押す・Shift+押す・ドラッグ | GitHub |
 | 右クリックのメニュー | まとまり（`group`）の順に並べ、まとまりの間に線を引く: 言葉について調べる（navigation）・ほかで開く（open）・色の固定（highlight）・縦線（ruler）・コピー（clipboard）・その他（other）・押した所によらない操作のサブメニュー「移動・表示」（more）。組み込む側は `group` を付けて足すだけ。サブメニューは `submenu`（乗せる・→・Enter で開き、←・Esc で戻る）。メニューはページのいちばん外側に置くので、低い欄でも切れない | VS Code |
 | vim の割り当て | `j k h l w b 0 $ gg G Ctrl+D/U Ctrl+B / n N * # % K gd gr Ctrl+O/I zc zo zM zR s`。`reader.setKeymap('vim' \| 'default')` で切り替え （Ctrl+F は vim の 1 画面送りにせず「探す」のまま） | Vim |
+| Space のキー（vim） | `Space f`・`Space s` は LazyVim の既定にそろえた（`Space f g` だけは、既定の git のファイル一覧ではなく文字を探す）。`Space h`（色の固定・行の印）・`Space j`（読みながら移る）・`Space y`（コピー）・`Space f o` は、コードを読むためにこの部品で足したもの。`Space Space`・`Space f f` ファイル、`Space f r` 前に開いたファイル（`recentFiles` で前の分を渡し、`reader.recentFiles` を読んで覚えておける）、`Space f o` コピーしたパス:行を開く、`Space /`・`Space s g` すべてのファイルを探す（打つたびに探し、見つかった分から出る。打ったとおりの文字で、大文字を入れると大文字・小文字を区別）、`Space s w` カーソルの単語で探す、`Space s b` このファイルの行、`Space s s`・`Space s S` 関数・型（このファイル・すべて）、`Space s j` 戻る・進むでたどる場所、`Space s m` 行の印、`Space s k` コマンドとキー、`Space s R` 前の一覧をもう一度（打った文字と選んでいた行も戻る）。`Space h` は色の固定（`h` 付ける・外す、`n p` 次・前、`c` すべて外す、`o` 一覧）と行の印（`l` 付ける・外す、`j k` 次・前、`L` すべて外す）、`Space j` は `g` 定義・`p` ピーク・`s` 使っている所・`c` この関数を呼ぶ関数（呼んでいる行ごと）・`h` 呼び出し階層、`Space y p` パスと行をコピー。Space（ほかの続きのあるキーも）を押して少し待つと、続けて打てるキーの一覧が出る | LazyVim / which-key |
+| 一覧の中のキー | Ctrl+J・Ctrl+N / Ctrl+K・Ctrl+P で次・前、Ctrl+D / Ctrl+U で半分ずつ、Ctrl+F / Ctrl+B で右の中身を縦に、Ctrl+H / Ctrl+L で横に送る。Ctrl+← / Ctrl+→ で右の中身を狭く・広く、Alt+P で隠す・出す（この 2 つは次に開く一覧にも残る） | snacks.nvim の picker |
 | 一気に飛ぶ | `s`（vim）/ `Ctrl+;`。打った文字の、画面に見えている一致すべてに 1 文字の札。札を打つと飛ぶ。札は「次に打つかもしれない文字」を使わない。1 つに絞れたらすぐ飛ぶ。周りを暗くする | flash.nvim / leap / EasyMotion |
 | 大きなファイル | 見えている行だけを描く。3 万行でも開くのは一瞬、構造の解析は裏で少しずつ | Monaco / CodeMirror |
 
@@ -98,6 +100,8 @@ await reader.open('src/main.c', { line: 120 });
 | `decorations` | `{ doc, uri }` | 飾りの配列（文書を開くたびに呼ぶ） |
 | `files` | `{ query }` | パスの配列（Ctrl+P の候補） |
 | `workspaceSymbols` | `{ query, signal }` | `[{ name, kind, uri, line, detail?, static? }]`（Ctrl+T） |
+| `callers` | `{ name, uri, line, signal }` | `[{ name, uri, line, calls: [{ line, ch? }], note? }]`（Vim の Space j c） |
+| `textSearch` | `{ query, caseSensitive, max, signal, onFile }` | 見つけたファイルごとに `onFile({ path, matches: [{ line, text, ranges }] })` を呼び、終わったら `{ capped? }`（Vim の Space s g） |
 
 文脈: `{ reader, doc, uri, pos, word, wordRange, token, lineText, scopes, signal }`。`signal` はポインタが動いたら止まる（`AbortSignal`）。
 

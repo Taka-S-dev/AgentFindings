@@ -136,12 +136,46 @@ export class Keymap {
   }
 
   keysFor(command) {
-    return this.bindings.filter((b) => b.command === command).map((b) => b.keys.map((s) => strokeLabel(s, this.isMac)).join(' '));
+    return this.bindings.filter((b) => b.command === command).map((b) => this.label(b.keys));
+  }
+
+  // 'Space f f', 'Space s S', 'Ctrl+K Ctrl+M' for a list of strokes: a letter alone is written as
+  // it is typed (f, and S for Shift+S), as Vim keys are
+  label(keys) {
+    return keys.map((s) => {
+      if (/^[A-Z]$/.test(s)) return s.toLowerCase();
+      if (/^Shift\+[A-Z]$/.test(s)) return s.slice(6);
+      return strokeLabel(s, this.isMac).replace(/(^|\+) $/, '$1Space');
+    }).join(' ');
+  }
+
+  // What can follow the strokes typed so far: [{ stroke, label, binding }] (binding is null where
+  // more strokes are needed), for a hint of the keys after Space
+  continuations(seq, ctx) {
+    const out = new Map();
+    for (const b of this.bindings) {
+      if (b.keys.length <= seq.length || (b.when && !b.when(ctx))) continue;
+      if (!seq.every((s, i) => b.keys[i] === s)) continue;
+      const next = b.keys[seq.length];
+      const full = b.keys.length === seq.length + 1;
+      const had = out.get(next);
+      if (!had || (full && (!had.binding || b.priority > had.binding.priority || (b.priority === had.binding.priority && b.seq > had.binding.seq)))) out.set(next, { stroke: next, label: this.label([next]), binding: full ? b : had ? had.binding : null });
+    }
+    return [...out.values()];
   }
 
   reset() {
+    const had = this.pending.length;
     this.pending = [];
     clearTimeout(this.pendingTimer);
+    if (had && this.onReset) this.onReset();
+  }
+
+  // Wait longer for the next stroke of the chord typed so far
+  hold(ms) {
+    if (!this.pending.length) return;
+    clearTimeout(this.pendingTimer);
+    this.pendingTimer = setTimeout(() => this.reset(), ms);
   }
 
   // Returns { binding } for a full match, { pending: true } inside a chord, or null.
@@ -165,13 +199,16 @@ export class Keymap {
     if (this.pending.length) {
       const seq = [...this.pending, stroke];
       const r = pick(seq);
-      this.reset();
-      if (r.best) return { binding: r.best };
-      if (r.prefix) {
+      clearTimeout(this.pendingTimer);
+      this.pending = [];
+      if (r.prefix && !r.best) {
+        // one level deeper: still inside the chord (onReset is not told)
         this.pending = seq;
         this.pendingTimer = setTimeout(() => this.reset(), this.chordTimeout);
         return { pending: true };
       }
+      if (this.onReset) this.onReset();
+      if (r.best) return { binding: r.best };
       // fall through: try the stroke on its own
     }
     const r = pick([stroke]);

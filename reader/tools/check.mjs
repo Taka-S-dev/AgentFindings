@@ -108,7 +108,7 @@ export async function run(outDir) {
       await mouse('mousePressed', x, y, { button: 'left', clickCount: 1, modifiers: mods });
       await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1, modifiers: mods });
     };
-    const KEYS = { F12: 123, Escape: 27, Enter: 13, ArrowLeft: 37, ArrowDown: 40, ArrowUp: 38, F3: 114, Control: 17 };
+    const KEYS = { F12: 123, Escape: 27, Enter: 13, Backspace: 8, ArrowLeft: 37, ArrowDown: 40, ArrowUp: 38, F3: 114, Control: 17 };
     const key = async (k, mods = 0) => {
       const code = KEYS[k] || k.toUpperCase().charCodeAt(0);
       const text = k.length === 1 && !(mods & 2) ? k : undefined;
@@ -627,6 +627,65 @@ export async function run(outDir) {
     check('vim g g goes to the top', (await evaluate('window.reader.getCursor().line')) === 1);
     await key('G', 8);
     check('vim G goes to the bottom', (await evaluate('window.reader.getCursor().line')) === (await evaluate('window.reader.doc.lineCount')));
+
+    // Space keys: a hint lists what can follow, Space s b lists the lines, Ctrl+J moves, Space s R opens it again
+    await evaluate('window.reader.setSelection({ line: 20, ch: 0 }), window.reader.focus()');
+    await key(' ');
+    await sleep(450);
+    const hint = await evaluate(`(() => { const h = document.querySelector('.cr-keyhint'); return h ? [...h.querySelectorAll('.cr-keyhint-row')].map((x) => x.textContent) : null; })()`);
+    const head = `(() => { const h = document.querySelector('.cr-keyhint'); return h ? h.querySelector('.cr-keyhint-head').textContent : null; })()`;
+    await key('s');
+    await sleep(50);
+    const hintS = await evaluate(head);
+    await key('Backspace');
+    await sleep(50);
+    const hintBack = await evaluate(head);
+    await key('s');
+    await sleep(50);
+    await key('b');
+    await sleep(250);
+    const picker = await evaluate(`(() => {
+      const r = window.reader;
+      const sel = () => [...document.querySelectorAll('.cr-quick li')].findIndex((x) => x.getAttribute('aria-selected') === 'true');
+      const input = document.querySelector('.cr-quick input');
+      const at = sel();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true, bubbles: true }));
+      const down = sel();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+      const up = sel();
+      input.value = 'store';
+      input.dispatchEvent(new Event('input'));
+      return { hint: !!document.querySelector('.cr-keyhint'), at, down, up, line: r.doc.lineCount };
+    })()`);
+    await sleep(200);
+    const resumed = await evaluate(`(async () => {
+      const r = window.reader;
+      const wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      const input = () => document.querySelector('.cr-quick input');
+      input().dispatchEvent(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true, bubbles: true }));
+      const row = [...document.querySelectorAll('.cr-quick li')].findIndex((x) => x.getAttribute('aria-selected') === 'true');
+      input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wait(100);
+      const closed = !document.querySelector('.cr-quick');
+      await r.quick.resume();
+      await wait(150);
+      const again = { value: input() && input().value, row: [...document.querySelectorAll('.cr-quick li')].findIndex((x) => x.getAttribute('aria-selected') === 'true') };
+      input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return { row, closed, again };
+    })()`);
+    check('Space shows the keys that can follow, Space s b lists the lines from the cursor, Ctrl+J / Ctrl+K move, and Space s R brings back the query and row',
+      hint && hint.some((x) => /^s→\+/.test(x)) && hint[hint.length - 1].startsWith('y') && hintS === 'Space s' && hintBack === 'Space' && !picker.hint && picker.at > 0 && picker.down === picker.at + 1 && picker.up === picker.at
+      && resumed.closed && resumed.again.value === 'store' && resumed.again.row === resumed.row && resumed.row === 1, JSON.stringify({ hint, hintS, hintBack, picker, resumed }));
+    const palette = await evaluate(`(async () => {
+      const r = window.reader;
+      r.quick.commands();
+      await new Promise((q) => setTimeout(q, 100));
+      const rows = [...document.querySelectorAll('.cr-quick li')].map((x) => x.textContent);
+      document.querySelector('.cr-quick input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const want = r.commandLabel('toggleLineMark');
+      return { want, row: rows.find((x) => x.includes('Space h l')) || rows.slice(0, 3).join(' | ') };
+    })()`);
+    check('the command list names each command with its keys', !!palette.want && palette.row.startsWith(palette.want) && /Ctrl\+K Ctrl\+M/.test(palette.row), JSON.stringify(palette));
 
     // A slow open that finishes after a fast one does not win
     const race = await evaluate(`(async () => {

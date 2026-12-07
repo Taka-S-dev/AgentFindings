@@ -31,6 +31,7 @@ export const READER_CSS = `
   --cr-occ-bg: rgba(87, 87, 87, 0.72); --cr-bracket-match-bg: rgba(0, 100, 0, 0.12); --cr-bracket-match: #888;
   /* Line marks in magenta, and pinned words in eight colors without yellow or orange, so neither is
      mistaken for find matches (orange) or the word at the cursor (gray) */
+  --cr-keyhint-cmd: #c099ff; --cr-keyhint-group: #7aa2f7; --cr-keyhint-border: #7aa2f7;
   --cr-mark-line: #e45fd8; --cr-mark-bg: rgba(228, 95, 216, 0.13);
   --cr-pin-0: #73c991; --cr-pin-1: #4fc1ff; --cr-pin-2: #c586f0; --cr-pin-3: #3ecfbf; --cr-pin-4: #b5d96a; --cr-pin-5: #9fa8ff; --cr-pin-6: #ff7a90; --cr-pin-7: #a0b4c8; --cr-pin-alpha: 0.28;
   --cr-caret: #aeafad; --cr-link: #4e94ce; --cr-guide: rgba(255, 255, 255, 0.07); --cr-guide-active: rgba(255, 255, 255, 0.22);
@@ -51,6 +52,7 @@ export const READER_CSS = `
   --cr-line-highlight: rgba(0, 0, 0, 0.04); --cr-selection: #add6ff; --cr-selection-inactive: #e5ebf1;
   --cr-find-bg: rgba(234, 92, 0, 0.25); --cr-find-current-bg: #a8ac94; --cr-find-current-border: #b6720b;
   --cr-occ-bg: rgba(87, 87, 87, 0.18); --cr-bracket-match-bg: rgba(0, 100, 0, 0.1); --cr-bracket-match: #b9b9b9;
+  --cr-keyhint-cmd: #7847bd; --cr-keyhint-group: #2e7de9; --cr-keyhint-border: #2e7de9;
   --cr-mark-line: #b5179e; --cr-mark-bg: rgba(181, 23, 158, 0.1);
   --cr-pin-0: #2f8f4e; --cr-pin-1: #0a7fd1; --cr-pin-2: #8a3fc0; --cr-pin-3: #0f8a80; --cr-pin-4: #5f8a12; --cr-pin-5: #4a56d0; --cr-pin-6: #d0335a; --cr-pin-7: #56708a; --cr-pin-alpha: 0.2;
   --cr-caret: #000; --cr-link: #0066bf; --cr-guide: rgba(0, 0, 0, 0.08); --cr-guide-active: rgba(0, 0, 0, 0.28);
@@ -427,6 +429,23 @@ export const READER_CSS = `
 .cr-quick-wide ul { max-height: var(--cr-quick-h, 340px); }
 .cr-quick-preview { flex: 1.4; min-width: 0; height: var(--cr-quick-h, 340px); overflow: auto; margin-top: 6px; padding: 0 0 4px; border-left: 1px solid var(--cr-widget-border); position: relative; }
 .cr-quick-preview .cr-hover-code { font-size: 12px; }
+.cr-quick-nopreview .cr-quick-preview { display: none; }
+.cr-quick li .cr-qdetail mark { background: var(--cr-find-bg); color: inherit; border-radius: 2px; }
+.cr-quick li.cr-qstatus { font-size: 11.5px; cursor: default; }
+/* Keys that can follow, after Space: a column at the bottom right, as which-key (helix) draws it.
+   The keys in the editor's text color, commands in violet, groups in blue with a + */
+.cr-keyhint { min-width: 300px; max-width: min(520px, calc(100vw - 24px)); overflow: auto; padding: 12px 14px 8px; font: 13px/1.75 var(--cr-font); border-color: var(--cr-keyhint-border); z-index: 40; }
+.cr-keyhint-head { position: sticky; top: -12px; margin: -12px -4px 2px; padding: 4px 4px 0; background: var(--cr-widget-bg); color: var(--cr-keyhint-group); font-weight: 600; }
+.cr-keyhint-row { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.cr-keyhint-row kbd { width: 2.2ch; flex: none; font: inherit; color: var(--cr-fg); text-align: right; }
+.cr-keyhint-arrow { color: var(--cr-muted); flex: none; }
+.cr-keyhint-text { color: var(--cr-keyhint-cmd); overflow: hidden; text-overflow: ellipsis; }
+.cr-keyhint-group .cr-keyhint-text { color: var(--cr-keyhint-group); }
+.cr-ki { width: 1.05em; height: 1.05em; flex: none; display: inline-flex; align-items: center; color: var(--cr-keyhint-cmd); }
+.cr-ki-search { color: #4fc1ff; } .cr-ki-file { color: #73c991; } .cr-ki-mark { color: #e45fd8; } .cr-ki-code { color: #e8a25c; } .cr-ki-copy { color: #9fa8ff; } .cr-ki-list { color: #3ecfbf; } .cr-ki-back { color: #c586f0; } .cr-ki-jump { color: #b5d96a; }
+.cr-theme-light .cr-ki-search { color: #0a7fd1; } .cr-theme-light .cr-ki-file { color: #2f8f4e; } .cr-theme-light .cr-ki-mark { color: #b5179e; } .cr-theme-light .cr-ki-code { color: #b86a12; } .cr-theme-light .cr-ki-copy { color: #4a56d0; } .cr-theme-light .cr-ki-list { color: #0f8a80; } .cr-theme-light .cr-ki-back { color: #8a3fc0; } .cr-theme-light .cr-ki-jump { color: #5f8a12; }
+.cr-keyhint-foot { display: flex; justify-content: center; align-items: baseline; gap: 4px; margin-top: 6px; color: var(--cr-muted); font-size: 0.9em; }
+.cr-keyhint-foot kbd { font: 0.85em var(--cr-font); padding: 0 4px; border-radius: 3px; background: var(--cr-hover-row); color: var(--cr-keyhint-group); margin-left: 10px; }
 .cr-quick-preview .cr-qp-head { position: sticky; top: 0; z-index: 1; background: var(--cr-widget-bg); padding: 4px 8px; font-size: 11.5px; color: var(--cr-muted); font-family: var(--cr-font); }
 .cr-qk { display: inline-block; width: 18px; text-align: center; border-radius: 3px; font: 700 10.5px/16px var(--cr-ui-font); flex: none; }
 .cr-qk-f { color: #b180d7; }
