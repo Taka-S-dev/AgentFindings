@@ -221,7 +221,9 @@ export function claimRow(app, c) {
   const ta = h('textarea', { placeholder: 'この主張へのメモ', rows: 1 });
   ta.value = rv.comment || '';
   ta.addEventListener('change', () => app.setReviewClaim(c.id, { comment: ta.value }));
-  return h('div', { class: 'claim', id: `claim-${c.id}` },
+  // キーで判断を付ける: 主張を押すか Tab で移り、j / k で次・前、a 同意・d 疑問・w 違う（もう一度で外す）、
+  // Enter で右に詳細と根拠の行、m でメモへ
+  const row = h('div', { class: 'claim', id: `claim-${c.id}`, tabindex: '0', 'aria-label': `主張 ${c.id}: ${c.text}（a 同意・d 疑問・w 違う・Enter 根拠・m メモ・j / k 次・前）` },
     h('div', null, badge(lbl.text, lbl.cls, lbl.title)),
     h('div', null,
       h('div', { class: 'text' }, c.text, ' ', h('span', { class: 'dim small mono' }, c.id)),
@@ -230,6 +232,39 @@ export function claimRow(app, c) {
       c.against.length ? h('div', { class: 'ev' }, h('span', { class: 'small muted' }, '反する所:'), c.against.map((e) => (e.file ? app.locEl(e.file, e.line, e.func) : h('span', { class: 'mono small' }, e.func)))) : null,
       lints.map((l) => h('div', { class: 'warnline small' }, '⚠ ', l.text)),
       h('div', { class: 'review' }, h('span', { class: 'small muted' }, '人の判断:'), verdictBtn('agree', '同意'), verdictBtn('doubt', '疑問'), verdictBtn('wrong', '違う'), ta)));
+  row.addEventListener('keydown', (ev) => {
+    if (ev.target !== row || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    const k = ev.key;
+    const all = () => [...document.querySelectorAll('.claim[tabindex]')];
+    const move = (d) => {
+      const list = all();
+      const i = list.indexOf(row);
+      const next = list[i + d];
+      if (next) {
+        next.focus();
+        next.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    const set = (v) => app.setReviewClaim(c.id, { verdict: rv.verdict === v ? '' : v });
+    if (k === 'j' || k === 'ArrowDown') move(1);
+    else if (k === 'k' || k === 'ArrowUp') move(-1);
+    else if (k === 'a') set('agree');
+    else if (k === 'd') set('doubt');
+    else if (k === 'w') set('wrong');
+    else if (k === 'm') ta.focus();
+    else if (k === 'Enter') {
+      app.select({ type: 'claim', id: c.id });
+      app.wb.reveal('details');
+      const ev0 = c.evidence.find((e) => e.file);
+      if (ev0) {
+        app.keepSelUntil = Date.now() + 1500;
+        app.codeView.open(ev0.file, ev0.line || 1, {});
+      }
+    } else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  });
+  return row;
 }
 
 // ---- 経路 ----

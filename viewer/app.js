@@ -2179,7 +2179,13 @@ export class App {
     if (this.isShown('summary')) {
       const old = document.getElementById(`claim-${id}`);
       const c = this.model.investigation.claims.find((x) => x.id === id);
-      if (old && c) old.replaceWith(claimRow(this, c));
+      if (old && c) {
+        // キーで付けたときは、置き換えた行にフォーカスを戻す（続けて j / k で進めるように）
+        const had = document.activeElement === old;
+        const row = claimRow(this, c);
+        old.replaceWith(row);
+        if (had) row.focus({ preventScroll: true });
+      }
     }
     if (this.sel && this.sel.type === 'claim') this.renderPassport();
   }

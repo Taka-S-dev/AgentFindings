@@ -497,6 +497,7 @@ svg .edge.route-hl path.line { stroke-width: 3.4; }
 .stat b { font: 700 14px var(--font-ui); font-variant-numeric: tabular-nums; min-width: 36px; text-align: right; }
 .claim { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .claim:last-child { border-bottom: 0; }
+.claim[tabindex]:focus { outline: none; box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .claim .text { font-size: 13px; }
 .claim .ev { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
 .claim .review { display: flex; gap: 4px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
