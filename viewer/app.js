@@ -2123,6 +2123,8 @@ export class App {
       // 見た印: この画面で外したものは消す
       if (local.checked) r.checked = { ...local.checked };
       if (local.lines) r.lines = { ...local.lines };
+      if (local.verdict) r.verdict = local.verdict;
+      else delete r.verdict;
       // 場面: この画面で戻した（空にした）ものは消す
       for (const [k, v] of Object.entries(local.scenes || {})) {
         if (v && (v.hidden || v.title || v.verdict)) r.scenes[k] = v;
@@ -2215,6 +2217,13 @@ export class App {
   // 人の判断が変わったので、出している解説を描き直す
   redrawExplain() {
     if (this.explainView && this.isShown('explain')) this.explainView.render(this.explainView.side);
+  }
+
+  // 結論を信じるか（{ value: 'trust' | 'caveats' | 'distrust', comment } か、null で外す）
+  setReviewVerdict(v) {
+    if (v) this.review.verdict = { ...v, at: new Date().toISOString() };
+    else delete this.review.verdict;
+    this.saveReview();
   }
 
   // コードの行への人のメモ（null で消す）

@@ -98,6 +98,7 @@
   "scenes": {
     "explain.json#branch": { "verdict": "wrong", "comment": "分岐より先に表の中身を見せたい", "title": "表で呼ぶ先が決まる", "hidden": false, "at": "…" }
   },
+  "verdict": { "value": "caveats", "comment": "USE_FAST を定義しないビルドに限る", "at": "…" },
   "lines": {
     "src/main.c:5:mxdj8556": { "file": "src/main.c", "line": 5, "code": "return fast_path(argc);", "text": "USE_FAST のときだけ通る", "at": "…" }
   },
@@ -112,6 +113,7 @@
 「まだ分からないこと」への人の答え（鍵は質問の id）。`nodes` の鍵は `名前@ファイル`。
 `scenes` は解説の場面に付けたこと（鍵は `解説のファイル#場面の id`）: `hidden`（隠した）・`title`（人が付けた題）・
 `verdict: "wrong"` と `comment`（意図と違う、と、どう直してほしいか）。
+`verdict` は、人が結論に付けた判断: `trust`（信じる）・`caveats`（条件付きで信じる。`comment` に条件）・`distrust`（信じない。`comment` に理由）。
 `lines` は、人がコードの行に書いたメモ（コードの欄の右クリック・Ctrl+K Ctrl+N・Vim のキーなら Space m）。`code` は書いたときの
 その行の文で、ファイルが書き換わって行がずれたら、画面は近くの同じ文の行にメモを出す（見つからなければ「ずれ?」と出す）。
 `checked` は、概要の「自分で確かめたほうがいい所」で人が「見た」と付けた項目（鍵は項目の文から作ったもの、`text` はその文）。

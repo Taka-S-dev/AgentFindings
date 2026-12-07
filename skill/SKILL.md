@@ -66,6 +66,7 @@ AgentFindings のリポジトリの `bin/agentfindings.mjs` を Node で動か�
   `verdict: "wrong"` と `comment` の場面は、comment に沿って描き直す。`title` は人が付け直した題なので、
   その言い方に合わせる。`hidden` の場面は、要らないか意図と違うと人が見たもの。消すか、直して見せ直す
   （直したら、その場面の判断は人が画面で外す。エージェントは agentfindings.review.json を書き換えない）
+- `verdict` は、人が結論に付けた判断。`distrust`（信じない）や `caveats`（条件付き）の `comment` が、次に直すことの一番の手がかり
 - `lines` は、人がコードの行に書いたメモ（`file`・`line`・`code`（書いたときの行の文）・`text`）。人がコードを読んで
   気づいたことなので、関係する主張を見直し、メモが指す行を自分で読む。行がずれていれば `code` の文で探す
 - `checked` は、概要の「自分で確かめたほうがいい所」で人が見た項目（`text` がその文）。見ていない項目の根拠を

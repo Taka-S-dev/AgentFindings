@@ -54,6 +54,10 @@ export function modelToMarkdown(model) {
     for (const a of att.slice(0, 20)) out.push(`- [${checked[attentionKey(a)] ? 'x' : ' '}] ${a.text}`);
     if (att.length > 20) out.push(`- ほか ${att.length - 20} 件`);
   }
+  if (review && review.verdict) {
+    const label = { trust: '信じる', caveats: '条件付きで信じる', distrust: '信じない' }[review.verdict.value];
+    out.push(`- 人の判断（結論）: ${label}${review.verdict.comment ? ` — ${review.verdict.comment}` : ''}`);
+  }
   if (review && review.general) {
     out.push(`- 人のメモ: ${review.general}`);
   }

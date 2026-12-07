@@ -1277,3 +1277,12 @@ svg .node .pill.b-stale rect { fill: none; stroke: color-mix(in srgb, var(--stal
 .cr-line.av-walk-line { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .cr-after .av-walk-chip { font: 600 11px var(--font-ui); border-radius: 9px; padding: 0 7px; margin-left: 10px; cursor: pointer; opacity: 0.7; }
 .cr-after .av-walk-chip.av-walk-cur { opacity: 1; box-shadow: 0 0 0 1.5px var(--accent); }
+
+/* 結論を信じるか（人の判断） */
+.verdict { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.verdict-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.verdict .btn[aria-pressed="true"].verdict-trust { border-color: var(--high); color: var(--high); background: color-mix(in srgb, var(--high) 14%, var(--panel-2)); }
+.verdict .btn[aria-pressed="true"].verdict-caveats { border-color: var(--medium); color: var(--medium); background: color-mix(in srgb, var(--medium) 14%, var(--panel-2)); }
+.verdict .btn[aria-pressed="true"].verdict-distrust { border-color: var(--low); color: var(--low); background: color-mix(in srgb, var(--low) 14%, var(--panel-2)); }
+.verdict-hints { margin-top: 6px; color: var(--medium); }
+.verdict-why { width: 100%; box-sizing: border-box; margin-top: 6px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: 12px var(--font-ui); }

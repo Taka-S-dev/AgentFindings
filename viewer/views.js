@@ -56,7 +56,8 @@ export function renderSummary(el, app) {
           m.freshness.state === 'stale' ? badge('古い索引での出力から', 'b-stale') : null),
         h('p', { class: 'text' }, c.text),
         warn.map((w) => h('div', { class: 'warnline small' }, '⚠ ', w.text)),
-        c.claims.length ? h('div', { class: 'small muted', style: { marginTop: '6px' } }, '支える主張: ', c.claims.map((id, i) => [i ? '、' : '', h('button', { class: 'loc', onclick: () => app.select({ type: 'claim', id }) }, id)])) : null)
+        c.claims.length ? h('div', { class: 'small muted', style: { marginTop: '6px' } }, '支える主張: ', c.claims.map((id, i) => [i ? '、' : '', h('button', { class: 'loc', onclick: () => app.select({ type: 'claim', id }) }, id)])) : null,
+        conclusionVerdict(app))
     );
   } else {
     page.appendChild(
@@ -591,5 +592,51 @@ function attentionSection(app, att) {
   box.append(head, h('div', { class: 'card' }, bar, list,
     h('div', { class: 'small dim attn-keys' }, 'j / k で移る・Enter で詳細・x で見た（次の見ていない所へ進む）・n で次の見ていない所。見たあとで中身が変わった項目は、見ていないに戻る'),
     att.length > 30 ? h('div', { class: 'small dim' }, `ほか ${att.length - 30} 件`) : null));
+  return box;
+}
+
+// 結論を信じるか（人の判断）。信じる・条件付き・信じない を付け、条件付きと信じないには理由を書く。
+// 付ける前に、判断を変えそうなこと（結論を支える主張に「違う」「疑問」、まだ見ていない確かめる所）を並べる
+function conclusionVerdict(app) {
+  const m = app.model;
+  const rv = app.getReview();
+  const cur = rv.verdict || {};
+  const box = h('div', { class: 'verdict' });
+  const draw = () => {
+    clearEl(box);
+    const inv = m.investigation;
+    const hints = [];
+    for (const id of (inv && inv.conclusion && inv.conclusion.claims) || []) {
+      const r = rv.claims[id];
+      if (r && r.verdict === 'wrong') hints.push(`結論を支える主張 ${id} に「違う」が付いている`);
+      else if (r && r.verdict === 'doubt') hints.push(`結論を支える主張 ${id} に「疑問」が付いている`);
+    }
+    const att = (m.attention || []).slice(0, 30);
+    const unseen = att.filter((a) => !app.isChecked(a)).length;
+    if (unseen) hints.push(`自分で確かめたほうがいい所を、まだ ${unseen} 件見ていない`);
+    if (m.freshness.state === 'stale') hints.push('索引が古い');
+    const v = (rv.verdict || {}).value || '';
+    const btn = (value, label, tip) => h('button', { class: `btn small verdict-${value}`, 'aria-pressed': v === value ? 'true' : 'false', title: tip, onclick: () => {
+      app.setReviewVerdict(v === value ? null : { value, comment: (rv.verdict || {}).comment || '' });
+      draw();
+    } }, label);
+    // append は null を「null」という文字にするので、無いものは除いてから渡す
+    box.append(...[
+      h('div', { class: 'verdict-row' },
+        h('span', { class: 'small muted' }, 'あなたの判断:'),
+        btn('trust', '信じる', 'この結論をそのまま使ってよい'),
+        btn('caveats', '条件付き', '条件や確かめ残しを付ければ使ってよい（理由を書く）'),
+        btn('distrust', '信じない', 'このままでは使えない（理由を書く）'),
+        v && rv.verdict.at ? h('span', { class: 'small dim' }, `付けた: ${new Date(rv.verdict.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`) : null),
+      hints.length && v !== 'distrust' ? h('div', { class: 'small verdict-hints' }, '判断の前に: ', hints.join('・')) : null,
+    ].filter(Boolean));
+    if (v === 'caveats' || v === 'distrust') {
+      const ta = h('textarea', { rows: 2, class: 'verdict-why', placeholder: v === 'caveats' ? 'どんな条件なら使えるか（例: USE_FAST を定義しないビルドに限る）' : 'なぜ使えないか、何を調べ直してほしいか' });
+      ta.value = (rv.verdict || {}).comment || '';
+      ta.addEventListener('change', () => app.setReviewVerdict({ value: v, comment: ta.value.trim() }));
+      box.appendChild(ta);
+    }
+  };
+  if (cur) draw();
   return box;
 }

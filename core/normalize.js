@@ -915,7 +915,9 @@ function normReview(doc, v) {
       if (isObj(n) && str(n.file) && Number(n.line) >= 1 && str(n.text)) lines[key] = { file: str(n.file), line: Math.floor(Number(n.line)), code: str(n.code), text: str(n.text), at: str(n.at) };
     }
   }
-  doc.review = { title: str(v.title), general: str(v.general), claims, questions, nodes, scenes, checked, lines, updated: str(v.updated) };
+  // 結論を信じるか
+  const verdict = isObj(v.verdict) && ['trust', 'caveats', 'distrust'].includes(v.verdict.value) ? { value: v.verdict.value, comment: str(v.verdict.comment), at: str(v.verdict.at) } : null;
+  doc.review = { title: str(v.title), general: str(v.general), claims, questions, nodes, scenes, checked, lines, ...(verdict ? { verdict } : {}), updated: str(v.updated) };
 }
 
 // ---- targets（関数ポインタのメンバーに入れている関数） ----

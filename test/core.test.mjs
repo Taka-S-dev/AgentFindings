@@ -259,3 +259,11 @@ test('コードの行への人のメモは、人の判断のファイルから�
   assert.ok(md.includes('## コードの行への人のメモ'));
   assert.ok(md.includes('- src/main.c:5 `return fast_path(argc);` — USE_FAST のときだけ 通る'), md.split('\n').filter((l) => l.includes('main.c:5')).join('\n'));
 });
+
+test('結論を信じるか（人の判断）を読み、Markdown に出す', () => {
+  const review = normalizeValue('dr', 'agentfindings.review.json', { agentfindings: 'review/1', verdict: { value: 'caveats', comment: 'USE_FAST を定義しないビルドに限る', at: 'x' } });
+  const md = modelToMarkdown(buildModel([...ex('demo'), review]));
+  assert.ok(md.includes('- 人の判断（結論）: 条件付きで信じる — USE_FAST を定義しないビルドに限る'));
+  const bad = normalizeValue('dr', 'agentfindings.review.json', { agentfindings: 'review/1', verdict: { value: 'maybe' } });
+  assert.equal(buildModel([...ex('demo'), bad]).review.verdict, undefined, '知らない値は読まない');
+});
