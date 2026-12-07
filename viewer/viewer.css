@@ -524,8 +524,8 @@ table.t tr.clickable:hover td { background: var(--panel-2); }
   flex-shrink: 0;
 }
 .hop-node:hover { border-color: var(--accent); }
-.hop-node .nm { font: 700 12px var(--font); word-break: break-all; }
-.hop-node .fl { font: 10.5px var(--font); color: var(--muted); word-break: break-all; }
+.hop-node .nm { font: 700 12px var(--font); overflow-wrap: anywhere; }
+.hop-node .fl { font: 10.5px var(--font); color: var(--muted); overflow-wrap: anywhere; }
 .hop-edge { display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 120px; max-width: 200px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
 .hop-edge .arrow { width: 100%; height: 0; border-top: 2px solid; position: relative; margin: 6px 0; }
 .hop-edge .arrow::after { content: ""; position: absolute; right: -2px; top: -6px; border: 5px solid transparent; border-left: 8px solid currentColor; }

@@ -6,6 +6,13 @@ import { locText, condText, clip } from '../core/util.js';
 import { CLAIM_STATUS, CONCLUSION_STATUS } from '../core/investigation.js';
 import { freshnessLine } from '../core/markdown.js';
 
+// 長い名前やパスを、_ / . の後ろで折り返せるようにする（heap_insert_speculativ|e のように語の途中で切れないように）
+function breakable(text) {
+  const out = [];
+  for (const part of String(text).split(/(?<=[_/.])/)) out.push(part, h('wbr'));
+  return out;
+}
+
 const SECTION_JA = { ok: '全部', partial: '一部だけ', failed: '読めなかった', missing: '無い', skipped: '省いた' };
 const CLAIM_ORDER = ['verified', 'read', 'hypothesis', 'open', 'refuted'];
 const STATUS_BADGE = { verified: 'b-verified', read: 'b-read', hypothesis: 'b-hypothesis', open: 'b-open', refuted: 'b-refuted', likely: 'b-likely' };
@@ -260,8 +267,8 @@ export function renderRoutes(el, app, opts = {}) {
           const nid = r.nodes[j];
           chain.appendChild(
             h('div', { class: 'hop-node', onclick: () => nid && app.select({ type: 'node', id: nid }) },
-              h('div', { class: 'nm' }, s.func),
-              h('div', { class: 'fl' }, s.file ? locText(s.file, j + 1 < r.steps.length ? s.line : 0) : 'ファイル不明'))
+              h('div', { class: 'nm' }, breakable(s.func)),
+              h('div', { class: 'fl' }, s.file ? breakable(locText(s.file, j + 1 < r.steps.length ? s.line : 0)) : 'ファイル不明'))
           );
           if (j + 1 < r.steps.length) {
             const eid = r.edges[j];
