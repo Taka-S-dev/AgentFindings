@@ -10,7 +10,7 @@
 // 切った所は ✂、先を見ていない所は「未調査」の短い線をノードの横に出す。
 // 書き出す SVG にもこれらを必ず残し、凡例を付ける。
 
-import { sv, h, clearEl, textWidth } from './dom.js';
+import { sv, h, clearEl, textWidth, wheelZoomFactor } from './dom.js';
 import { layoutGraph } from './layout.js';
 import { locText, clip } from '../core/util.js';
 
@@ -232,7 +232,7 @@ export class GraphView {
       (ev) => {
         ev.preventDefault();
         const r = this.svg.getBoundingClientRect();
-        const f = Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015));
+        const f = wheelZoomFactor(ev);
         this.zoomAt(ev.clientX - r.left, ev.clientY - r.top, f);
       },
       { passive: false }

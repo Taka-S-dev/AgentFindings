@@ -190,3 +190,14 @@ export function foldSections(root, storeKey) {
     } else if (body) body.appendChild(k);
   }
 }
+
+// ホイールでの拡大・縮小の倍率。マウスのホイールの 1 目盛り（deltaY 100 前後）で約 1 割ずつ、Ctrl を押していても同じ。
+// タッチパッドのつまみ（Ctrl 付きで小さな値が続けて来る）は細かく来るので、1 回あたりを大きめにして同じ速さに見せる。
+// 1 回で動く量は 0.8〜1.25 倍に抑える（速く回しても飛ばない）
+export function wheelZoomFactor(ev) {
+  const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1;
+  const dy = ev.deltaY * unit;
+  const pinch = ev.ctrlKey && Math.abs(dy) < 40;
+  const f = Math.exp(-dy * (pinch ? 0.01 : 0.001));
+  return Math.min(1.25, Math.max(0.8, f));
+}

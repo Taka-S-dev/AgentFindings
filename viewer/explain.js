@@ -5,7 +5,7 @@
 //   - 図の関数に当たる箱は場所を出す。当たらない箱は ✎ の印
 //   - 吹き出しの頭に、主張の状態か「✎ 説明（確かめていない）」を出す
 
-import { h, sv, clearEl, textWidth, uiIcon } from './dom.js';
+import { h, sv, clearEl, textWidth, uiIcon, wheelZoomFactor } from './dom.js';
 import { CLAIM_STATUS } from '../core/investigation.js';
 import { explainCounts, splitTarget, cellIndex } from '../core/explain.js';
 import { popMenu } from './workbench.js';
@@ -1404,7 +1404,7 @@ ${sc.page.html}`;
       const box = st.getBoundingClientRect();
       const px = ev.clientX - box.left;
       const py = ev.clientY - box.top;
-      const f = Math.exp(-ev.deltaY * 0.0015);
+      const f = wheelZoomFactor(ev);
       const k = Math.min(4, Math.max(0.15, this.view.k * f));
       const r = k / this.view.k;
       this.view = { k, x: px - (px - this.view.x) * r, y: py - (py - this.view.y) * r };
