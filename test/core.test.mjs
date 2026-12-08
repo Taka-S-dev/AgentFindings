@@ -278,3 +278,27 @@ test('人が判断を付けたあとで主張の文が書き換わったら、�
   assert.ok(m.attention.some((a) => /人が「同意」を付けた主張 c1 は、そのあとで文が書き換わった/.test(a.text)));
   assert.ok(modelToMarkdown(m).includes('判断のあとで主張の文が書き換わった'));
 });
+
+test('セッション: 見ていた状態をファイルの形にして戻し、知らない値は捨てる', async () => {
+  const { stateToPlain, plainToState, cleanSession, sameFolderKey, sessionFileName } = await import('../core/session.js');
+  const st = { tab: 'explain', tabOpts: { route: 'r1' }, sel: { type: 'node', id: 'n1' }, hiddenDocs: new Set(['d2']), coreOnly: false, hideTrivial: true, showCuts: true, showFrontier: false, labels: false, dir: 'TB', view: { k: 0.8, tx: -10, ty: 5, fitted: false }, code: { file: 'a/b.c', line: 12 }, explainPos: { i: 0, s: 1, step: 2 }, codeRoot: 'C:/x' };
+  const back = plainToState(JSON.parse(JSON.stringify(stateToPlain(st))));
+  assert.equal(back.tab, 'explain');
+  assert.deepEqual(back.tabOpts, { route: 'r1' });
+  assert.deepEqual([...back.hiddenDocs], ['d2']);
+  assert.deepEqual(back.explainPos, { i: 0, s: 1, step: 2 });
+  assert.deepEqual(back.code, { file: 'a/b.c', line: 12 });
+  assert.equal(back.dir, 'TB');
+  const s = cleanSession({ agentfindings: 'session/1', folder: 'C:\\w\\inv', inv: 'q1', states: { q1: { tab: 'nope', sel: { type: 'evil', id: 'x' }, code: { file: 'f.c', line: -3 } } }, layout: { v: 2 }, marks: { lineMarks: [{ uri: 'f.c', line: 3 }, 'bad'] } });
+  assert.equal(s.states.q1.tab, 'summary', '知らないタブは概要');
+  assert.equal(s.states.q1.sel, null, '知らない選び方は捨てる');
+  assert.equal(s.states.q1.code.line, 1);
+  assert.deepEqual(s.marks.lineMarks, [{ uri: 'f.c', line: 3 }]);
+  assert.equal(cleanSession({ agentfindings: 'review/1' }), null, 'ほかの形は読まない');
+  assert.equal(sameFolderKey('C:\\w\\inv\\'), sameFolderKey('c:/w/inv'));
+  assert.equal(sessionFileName('C:/work/openssl-work'), 'openssl-work.afsession.json');
+  // ネットワークの場所は、開いただけでそのサーバーへサインインしに行くので捨てる
+  const net = cleanSession({ agentfindings: 'session/1', folder: '\\\\evil\\s', root: '//evil/r', states: { a: { codeRoot: '\\\\?\\C:\\x' } } });
+  assert.deepEqual([net.folder, net.root, net.states.a.codeRoot], ['', '', '']);
+  assert.equal(cleanSession({ agentfindings: 'session/1', folder: 'C:\\work\\inv' }).folder, 'C:\\work\\inv');
+});

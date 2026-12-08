@@ -38,6 +38,8 @@ agentfindings.html
 id_rsa*
 id_ed25519*
 secrets.json
+# 見ていた状態のファイル（この PC のフォルダの場所が入る）
+*.afsession.json
 credentials.*
 *.local.json
 # 隠しフォルダ（エディタや道具の設定・作業の跡）は、どこにあっても入れない

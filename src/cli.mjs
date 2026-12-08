@@ -1,6 +1,6 @@
 // agentfindings のコマンド。
 
-import { writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, statSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { collectInputs, modelFromInputs, renderHTML, packageVersion } from './build.mjs';
 import { startServer, startServerOnPorts } from './serve.mjs';
@@ -10,6 +10,7 @@ import { exportDrawio } from './drawio.mjs';
 import { modelToMarkdown, freshnessLine, trustLine } from '../core/markdown.js';
 import { investigationSkeleton } from '../core/investigation.js';
 import { installSkill, skillText } from './skill.mjs';
+import { cleanSession, SESSION_EXT } from '../core/session.js';
 
 const HELP = `agentfindings ${packageVersion()} — コードを調べた結果を、人が見て判断できる 1 枚の画面にする（短く afind でも動く）
 
@@ -26,7 +27,7 @@ const HELP = `agentfindings ${packageVersion()} — コードを調べた結果�
       画面で付けた人の判断は <フォルダ>/agentfindings.review.json に保存する。
       フォルダの 1 段下に入力の入ったフォルダがあれば、それぞれを 1 つの調査として画面上のタブに出す
       （フォルダを足すとタブが増える。Alt+1〜9 か Ctrl+PageUp / PageDown で切り替え）。
-  agentfindings open <page.html | フォルダ> [--title T] [--check 出力フォルダ]
+  agentfindings open <page.html | フォルダ | 保存したセッション.afsession.json> [--title T] [--check 出力フォルダ]
       ブラウザではなく専用の窓（WebView2）で開く。拡張機能は入らず、外へ通信しない。
       フォルダなら serve と同じく見張って読み直し、窓を閉じるとサーバーも止まる。
       serve と open（フォルダ）は --root にコードのフォルダを渡すと、図の下のコードの欄で本文を読み、
@@ -175,11 +176,24 @@ export async function main(argv, io = {}) {
         if (!existsSync(target)) throw new Error(`無い: ${target}`);
         findWindowExe();
         const wopts = { title: args.title, check: args.check, devtools: args.devtools };
-        if (!statSync(target).isDirectory()) return await openWindow(resolve(target), wopts);
+        // 保存したセッション（*.afsession.json）: その中のフォルダとコードのフォルダで開き、見ていた状態から続ける
+        let folder = target;
+        let session = null;
+        if (!statSync(target).isDirectory() && target.toLowerCase().endsWith(SESSION_EXT)) {
+          try {
+            session = cleanSession(JSON.parse(readFileSync(target, 'utf8').replace(/^\uFEFF/, '')));
+          } catch {
+            session = null;
+          }
+          if (!session) throw new Error(`セッションのファイルとして読めない: ${target}`);
+          if (!session.folder || !existsSync(session.folder) || !statSync(session.folder).isDirectory()) throw new Error(`セッションのフォルダが無い: ${session.folder || '（書かれていないか、この PC の中の場所でない。ネットワークの場所は開かない）'}`);
+          folder = session.folder;
+        } else if (!statSync(target).isDirectory()) return await openWindow(resolve(target), wopts);
         // ポートは決まった順に試す（開くたびに変わると、画面の設定を覚えられない）。--port を渡せばそれだけ
-        const sopts = { title: args.title, root: args.root, editor: args.editor, log: err };
-        const s = args.port != null ? await startServer(target, { ...sopts, port: args.port }) : await startServerOnPorts(target, sopts);
-        err(`見張っている: ${resolve(target)}（窓を閉じると止まる）`);
+        const root = args.root || (session && session.root && existsSync(session.root) ? session.root : undefined);
+        const sopts = { title: args.title, root, editor: args.editor, session, log: err };
+        const s = args.port != null ? await startServer(folder, { ...sopts, port: args.port }) : await startServerOnPorts(folder, sopts);
+        err(`見張っている: ${resolve(folder)}（窓を閉じると止まる）${session ? `。${session.saved ? new Date(session.saved).toLocaleString('ja-JP') : ''} に保存したセッションから続ける` : ''}`);
         try {
           return await openWindow(s.url, wopts);
         } finally {

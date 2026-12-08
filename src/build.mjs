@@ -21,6 +21,7 @@ export const BUNDLE_ORDER = [
   'core/normalize.js',
   'core/model.js',
   'core/markdown.js',
+  'core/session.js',
   'viewer/dom.js',
   'viewer/workbench.js',
   'viewer/layout.js',

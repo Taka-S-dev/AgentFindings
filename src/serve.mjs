@@ -163,7 +163,8 @@ export function startServer(dir, opts = {}) {
     const common = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const inv = pick(url.searchParams.get('inv'));
-      const html = renderHTML(inv && !inv.error ? inv.model : null, { live: true, editor: opts.editor || '', source: sourceRoot(inv ? inv.id : '').ok, sourceName: sourceRoot(inv ? inv.id : '').ok ? basename(sourceRoot(inv ? inv.id : '').real) : '', investigations: listInfo(), inv: inv ? inv.id : '' });
+      // folder: 開いたフォルダ（見ていた状態をフォルダごとに覚えるため）。session: agentfindings open で渡したセッション
+      const html = renderHTML(inv && !inv.error ? inv.model : null, { live: true, editor: opts.editor || '', source: sourceRoot(inv ? inv.id : '').ok, sourceName: sourceRoot(inv ? inv.id : '').ok ? basename(sourceRoot(inv ? inv.id : '').real) : '', investigations: listInfo(), inv: inv ? inv.id : '', folder: dir, rootOption: opts.root ? resolve(opts.root) : '', session: opts.session || null });
       res.writeHead(200, { ...common, 'content-type': 'text/html; charset=utf-8' });
       res.end(html);
       return;

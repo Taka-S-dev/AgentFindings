@@ -16,6 +16,7 @@ import { normalizeText } from '../core/normalize.js';
 import { modelToMarkdown, freshnessLine, trustLine } from '../core/markdown.js';
 import { locText, condText, clip } from '../core/util.js';
 import { attentionKey } from '../core/lint.js';
+import { SESSION_FORMAT, cleanSession, stateToPlain, plainToState, sameFolderKey, sessionFileName } from '../core/session.js';
 
 // 解説のつまみをドラッグするときの中身の種類（同じアプリの窓どうしでだけ読む）
 const PANE_MIME = 'application/x-agentfindings-pane';
@@ -148,6 +149,12 @@ export class App {
     if (this.config.live && model) this.loadRoot();
     // # に別の調査が書いてあれば、そこへ
     if (this.pendingInv && this.pendingInv !== this.inv && this.invs.some((x) => x.id === this.pendingInv)) this.switchInv(this.pendingInv);
+    // 開いたセッション・前に閉じたときの状態から続ける（# で場所を指していなければ）
+    else if (!this.solo && this.config.restore) this.restoreSession(this.config.restore);
+    if (this.config.live && !this.solo) {
+      setInterval(() => this.autosaveSession(), 3000);
+      window.addEventListener('pagehide', () => this.autosaveSession());
+    }
     window.addEventListener('keydown', (ev) => this.onKey(ev));
     window.addEventListener('dragover', (ev) => {
       ev.preventDefault();
@@ -195,7 +202,10 @@ export class App {
       this.top.append(h('div', { class: 'win-btns' },
         h('button', { class: 'win-btn', title: '最小化', 'aria-label': '最小化', onclick: () => post('min') }, uiIcon('winMin')),
         maxBtn,
-        h('button', { class: 'win-btn win-close', title: '閉じる', 'aria-label': '閉じる', onclick: () => post('close') }, uiIcon('close'))));
+        h('button', { class: 'win-btn win-close', title: '閉じる（見ていた状態は覚えて、次に同じフォルダを開くと続きから）', 'aria-label': '閉じる', onclick: () => {
+          this.autosaveSession();
+          post('close');
+        } }, uiIcon('close'))));
       window.chrome.webview.addEventListener('message', (ev) => {
         const maxed = ev.data === 'maximized';
         if (ev.data !== 'maximized' && ev.data !== 'restored') return;
@@ -2012,6 +2022,17 @@ export class App {
   }
 
   onKey(ev) {
+    // セッション: Ctrl+S で保存、Ctrl+Q で終了、Ctrl+O で開く（Ctrl+O はコードの欄では Vim の「戻る」なので、その外でだけ）
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && this.config.live && !this.solo) {
+      const k = ev.key.toLowerCase();
+      const inCode = ev.target && ev.target.closest && ev.target.closest('.cr-root');
+      const act = k === 's' ? () => this.saveSessionFile() : k === 'q' ? () => this.quit() : k === 'o' && !inCode ? () => this.openSessionFile() : null;
+      if (act) {
+        ev.preventDefault();
+        act();
+        return;
+      }
+    }
     // 置き場所の出し入れ（VS Code と同じキー）。Ctrl+B は Vim の「1 画面上へ」と重なるので、コードの欄の外でだけ
     if (ev.ctrlKey && !ev.shiftKey && !ev.metaKey && !this.solo) {
       const k = ev.key.toLowerCase();
@@ -2340,7 +2361,11 @@ export class App {
   fileMenuItems() {
     const has = !!this.model;
     const r = this.rootInfo;
+    const live = this.config.live && !this.solo;
     return [
+      live ? { label: 'セッションを保存…', key: 'Ctrl+S', title: '見ていた状態（調査・タブ・解説の場面・図の位置・コードの場所・並び・行の印）を好きな場所にファイルで残す。agentfindings open そのファイル で続きから開ける', run: () => this.saveSessionFile() } : null,
+      live ? { label: 'セッションを開く…', key: 'Ctrl+O', title: '保存したセッション（*.afsession.json）から続ける。同じフォルダのものだけ（別のフォルダなら agentfindings open で開く）', run: () => this.openSessionFile() } : null,
+      live ? ['-'] : null,
       ['ファイルを足す…', () => this.pickFiles(), 'ツールの出力（JSON・Mermaid）や調査の記録。画面へドロップしてもよい'],
       this.config.live ? ['コードのフォルダを開く…', () => this.pickRoot(), r && r.path ? `いま: ${r.path}` : 'いま: 無い（調査ごとに選べる）'] : null,
       ['-'],
@@ -2354,6 +2379,8 @@ export class App {
       ] } : null,
       ['-'],
       ['印刷…', () => window.print(), '概要などの紙面'],
+      live ? ['-'] : null,
+      live ? { label: '終了', key: 'Ctrl+Q', title: '見ていた状態を覚えてから閉じる。次に同じフォルダを開くと続きから', run: () => this.quit() } : null,
     ];
   }
 
@@ -2620,6 +2647,8 @@ export class App {
       hideTrivial: this.hideTrivial, showCuts: this.showCuts, showFrontier: this.showFrontier, labels: this.labels, dir: this.dir,
       view: gv ? { k: gv.k, tx: gv.tx, ty: gv.ty, fitted: gv.fitted } : null,
       code: r && r.uri ? { file: r.uri, line: at ? at.line : 1 } : null,
+      explainPos: this.explainView && this.explainView.pos ? this.explainView.pos() : this.explainPos || null,
+      codeRoot: this.rootInfo && this.rootInfo.from === 'picked' ? this.rootInfo.path : '',
     };
   }
 
@@ -2636,44 +2665,168 @@ export class App {
       if (this.inv && this.model) this.invState.set(this.inv, this.snapshotInv());
       this.inv = id;
       this.invFresh.delete(id);
-      const st = this.invState.get(id);
-      Object.assign(this, {
-        tab: this.solo ? 'explain' : st ? st.tab : this.config.source ? 'graph' : 'summary', tabOpts: st ? st.tabOpts : {}, sel: st ? st.sel : null,
-        focus: st ? st.focus : null, reachState: st ? st.reachState : null, routeEdges: st ? st.routeEdges : null, edgeFilter: st ? st.edgeFilter : null,
-        hiddenDocs: st ? st.hiddenDocs : new Set(), coreOnly: st ? st.coreOnly : undefined, forceShow: st ? st.forceShow : new Set(), passBack: st ? st.passBack : null,
-        hideTrivial: st ? st.hideTrivial : false, showCuts: st ? st.showCuts : true, showFrontier: st ? st.showFrontier : true, labels: st ? st.labels : false, dir: st ? st.dir : 'LR',
-        partialView: null,
-      });
-      // コードの欄は、前の調査の印を消してから、覚えていた場所か新しい調査の対象を開く
-      this.codeView.cur = null;
-      this.codeView.callsShown = false;
-      this.load(m);
-      // 調査ごとにコードのフォルダが違うので、聞き直す
-      this.loadRoot();
-      this.codeView.reset();
-      const subject = m.nodes.find((x) => x.roles.includes('subject') && x.file && !x.ambiguous) || m.nodes.find((x) => x.file && !x.ambiguous);
-      const code = st && st.code ? st.code : subject ? { file: subject.file, line: subject.line || 1 } : null;
-      if (code && this.config.source) this.codeView.open(code.file, code.line);
-      if (st && st.view && this.graphView) {
-        requestAnimationFrame(() => {
-          const gv = this.graphView;
-          if (!gv) return;
-          if (st.view.fitted) gv.fit();
-          else {
-            gv.k = st.view.k;
-            gv.tx = st.view.tx;
-            gv.ty = st.view.ty;
-            gv.fitted = false;
-            gv.applyTransform();
-          }
-        });
-      }
-      this.renderInvTabs();
-      this.writeHash();
+      this.applyInvState(this.invState.get(id), m);
     } catch (e) {
       toast(`開けなかった: ${e && e.message}`);
     } finally {
       this.switching = false;
+    }
+  }
+
+  // 覚えていた見ていた状態（無ければ最初の状態）で、調査を描く。調査の切り替えと、セッションを開いたときに使う
+  applyInvState(st, m) {
+    Object.assign(this, {
+      tab: this.solo ? 'explain' : st ? st.tab : this.config.source ? 'graph' : 'summary', tabOpts: st ? st.tabOpts : {}, sel: st ? st.sel : null,
+      focus: st ? st.focus : null, reachState: st ? st.reachState : null, routeEdges: st ? st.routeEdges : null, edgeFilter: st ? st.edgeFilter : null,
+      hiddenDocs: st ? st.hiddenDocs : new Set(), coreOnly: st ? st.coreOnly : undefined, forceShow: st ? st.forceShow : new Set(), passBack: st ? st.passBack : null,
+      hideTrivial: st ? st.hideTrivial : false, showCuts: st ? st.showCuts : true, showFrontier: st ? st.showFrontier : true, labels: st ? st.labels : false, dir: st ? st.dir : 'LR',
+      partialView: null,
+    });
+    if (st && st.explainPos) this.explainPos = st.explainPos;
+    // コードの欄は、前の調査の印を消してから、覚えていた場所か新しい調査の対象を開く
+    this.codeView.cur = null;
+    this.codeView.callsShown = false;
+    this.load(m);
+    // 調査ごとにコードのフォルダが違うので、聞き直す
+    this.loadRoot();
+    this.codeView.reset();
+    const subject = m.nodes.find((x) => x.roles.includes('subject') && x.file && !x.ambiguous) || m.nodes.find((x) => x.file && !x.ambiguous);
+    const code = st && st.code ? st.code : subject ? { file: subject.file, line: subject.line || 1 } : null;
+    if (code && this.config.source) this.codeView.open(code.file, code.line);
+    if (st && st.view && this.graphView) {
+      requestAnimationFrame(() => {
+        const gv = this.graphView;
+        if (!gv) return;
+        if (st.view.fitted) gv.fit();
+        else {
+          gv.k = st.view.k;
+          gv.tx = st.view.tx;
+          gv.ty = st.view.ty;
+          gv.fitted = false;
+          // 覚えたときと欄の大きさが違えば、図の外の空白を見せすぎないように寄せる
+          gv.clampView(gv.svg.getBoundingClientRect());
+          gv.applyTransform();
+        }
+      });
+    }
+    this.renderInvTabs();
+    this.writeHash();
+    // 画面で選んでいたコードのフォルダ（serve の間だけ覚えるもの）を、セッションから戻す
+    if (st && st.codeRoot && this.config.live) this.restoreCodeRoot(st.codeRoot);
+  }
+
+  async restoreCodeRoot(path) {
+    const info = this.rootInfo || (await this.loadRoot()) || {};
+    if (sameFolderKey(info.path) === sameFolderKey(path)) return;
+    try {
+      const r = await fetch(this.codeView.inv('/root'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) });
+      if (r.ok) await this.loadRoot();
+    } catch {
+      /* 戻せなくても、いまのコードのフォルダで見られる */
+    }
+  }
+
+  // ---- セッション（見ていた状態を残して、あとで続きから開く） ----
+  // 窓を閉じても、同じフォルダを次に開けば続きから（この PC の中に自動で覚える）。
+  // 「セッションを保存」で好きな場所にファイルとして残し、`agentfindings open そのファイル` か「セッションを開く」で戻る
+
+  get sessionKey() {
+    return this.config.live && this.config.folder ? `agentfindings.session:${sameFolderKey(this.config.folder)}` : '';
+  }
+
+  sessionObject() {
+    const states = {};
+    for (const [id, st] of this.invState) states[id] = stateToPlain(st);
+    if (this.model) states[this.inv || ''] = stateToPlain(this.snapshotInv());
+    const json = (k) => {
+      try {
+        return JSON.parse(localStorage.getItem(k) || 'null');
+      } catch {
+        return null;
+      }
+    };
+    return {
+      agentfindings: SESSION_FORMAT,
+      saved: new Date().toISOString(),
+      folder: this.config.folder || '',
+      root: this.config.rootOption || '',
+      inv: this.inv || '',
+      states,
+      layout: json('agentfindings.layout'),
+      marks: { lineMarks: json('agentfindings.lineMarks') || [], highlights: json('agentfindings.highlights') || [], rulers: json('agentfindings.rulers') || [] },
+      closedInv: [...this.invClosed],
+    };
+  }
+
+  // この PC の中に、フォルダごとに覚える（数秒ごとと、窓を閉じるとき）
+  autosaveSession() {
+    const key = this.sessionKey;
+    if (!key || this.solo || !this.model) return;
+    const s = this.sessionObject();
+    const v = JSON.stringify({ ...s, saved: '' });
+    if (v === this.lastSession) return;
+    this.lastSession = v;
+    try {
+      localStorage.setItem(key, JSON.stringify(s));
+    } catch {
+      /* 覚えられなくても画面は動く */
+    }
+  }
+
+  // 覚えていた・開いたセッションの状態を戻す（起動のとき）
+  restoreSession(sess) {
+    if (!sess || !this.model) return;
+    for (const [id, p] of Object.entries(sess.states || {})) {
+      const st = plainToState(p);
+      if (st && (id === '' || this.invs.some((x) => x.id === id) || id === this.inv)) this.invState.set(id, st);
+    }
+    const want = sess.inv && this.invs.some((x) => x.id === sess.inv) ? sess.inv : this.inv;
+    if (want !== this.inv) this.switchInv(want);
+    else if (this.invState.has(this.inv || '')) this.applyInvState(this.invState.get(this.inv || ''), this.model);
+  }
+
+  saveSessionFile() {
+    if (!this.config.live) {
+      toast('セッションは、agentfindings open <フォルダ> で開いたときに保存できる');
+      return;
+    }
+    downloadText(sessionFileName(this.config.folder), JSON.stringify(this.sessionObject(), null, 2), 'application/json');
+  }
+
+  openSessionFile() {
+    const input = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
+    input.addEventListener('change', async () => {
+      const f = input.files && input.files[0];
+      input.remove();
+      if (!f) return;
+      let sess = null;
+      try {
+        sess = cleanSession(JSON.parse(await f.text()));
+      } catch {
+        sess = null;
+      }
+      if (!sess) return toast('セッションのファイル（*.afsession.json）ではない');
+      if (sameFolderKey(sess.folder) !== sameFolderKey(this.config.folder)) {
+        toast(`別のフォルダのセッション（${sess.folder}）。agentfindings open "${f.name}" で開く`);
+        return;
+      }
+      applySessionStorage(sess);
+      this.wb.load();
+      this.wb.refresh();
+      this.restoreSession(sess);
+      toast(`セッションを開いた（${sess.saved ? new Date(sess.saved).toLocaleString('ja-JP') : ''} に保存したもの）`);
+    });
+    document.body.appendChild(input);
+    input.click();
+  }
+
+  // 終わる: 覚えてから窓を閉じる（専用の窓なら窓に頼む。ブラウザではタブを閉じられないことがある）
+  quit() {
+    this.autosaveSession();
+    if (window.__agentfindingsHost === 'window' && window.chrome && window.chrome.webview) window.chrome.webview.postMessage('close');
+    else {
+      window.close();
+      toast('ブラウザのタブは、ブラウザで閉じる（見ていた状態は覚えた）');
     }
   }
 
@@ -2719,6 +2872,45 @@ function cleanPlace(p) {
   return { uri: String(p.uri), line: Math.max(1, Number(p.line) || 1), ch: Math.max(0, Number(p.ch) || 0), name: typeof p.name === 'string' ? p.name.slice(0, 200) : '' };
 }
 
+// 開いたセッションの並び・行の印・色の固定・縦線・閉じた調査を、画面が読む場所（localStorage）に入れる
+function applySessionStorage(sess) {
+  const put = (k, v) => {
+    try {
+      if (v != null) localStorage.setItem(k, JSON.stringify(v));
+    } catch {
+      /* 入れられなくても、調査の状態は戻る */
+    }
+  };
+  if (sess.layout) put('agentfindings.layout', sess.layout);
+  if (sess.marks) {
+    put('agentfindings.lineMarks', sess.marks.lineMarks);
+    put('agentfindings.highlights', sess.marks.highlights);
+    put('agentfindings.rulers', sess.marks.rulers);
+  }
+  put('agentfindings.closedInv', sess.closedInv || []);
+}
+
+// 起動のときに戻す状態: agentfindings open で渡したセッションのファイル（この窓で 1 回だけ）か、
+// このフォルダを前に閉じたときの状態
+function pickSession(config) {
+  if (!config.live || /(^|[#&])pane=/.test(location.hash)) return null;
+  const given = config.session ? cleanSession(config.session) : null;
+  if (given) {
+    const flag = 'agentfindings.sessionApplied';
+    if (sessionStorage.getItem(flag) !== given.saved) {
+      sessionStorage.setItem(flag, given.saved);
+      applySessionStorage(given);
+      return given;
+    }
+  }
+  if (!config.folder) return null;
+  try {
+    return cleanSession(JSON.parse(localStorage.getItem(`agentfindings.session:${sameFolderKey(config.folder)}`) || 'null'));
+  } catch {
+    return null;
+  }
+}
+
 export function boot() {
   const read = (id) => {
     const el = document.getElementById(id);
@@ -2731,6 +2923,7 @@ export function boot() {
   };
   const model = read('av-model');
   const config = read('av-config') || {};
+  config.restore = pickSession(config);
   window.agentfindings = new App(model, config);
   window.agentfindingsExplain = explainApi(window.agentfindings);
 }
