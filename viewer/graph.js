@@ -182,6 +182,9 @@ export class GraphView {
         else if (this.size) {
           // 横は左端をそのままにする（左から右の図で起点が欄の外へ出ないように）
           this.ty += (r.height - this.size.h) / 2;
+          // 欄が広がって図の外の空白が見えるようになったら、隠れていた側を出す（起動のとき、覚えていた並びに
+          // 広がった欄で、図の片側が外に切れたまま反対側に空白が残っていた）
+          this.clampView(r);
           this.applyTransform();
         }
         this.size = { w: r.width, h: r.height };
