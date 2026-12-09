@@ -41,7 +41,7 @@ export const READER_CSS = `
   --cr-peek-bg: #1a2331; --cr-peek-border: #3794ff; --cr-peek-match: rgba(234, 92, 0, 0.3);
   --cr-fold-bg: rgba(255, 255, 255, 0.07);
   --cr-tk-keyword: #569cd6; --cr-tk-control: #c586c0; --cr-tk-type: #4ec9b0; --cr-tk-type-keyword: #569cd6; --cr-tk-function: #dcdcaa;
-  --cr-tk-variable: #9cdcfe; --cr-tk-member: #9cdcfe; --cr-tk-macro: #4fc1ff; --cr-tk-constant: #4fc1ff; --cr-tk-number: #b5cea8;
+  --cr-tk-variable: #9cdcfe; --cr-tk-member: #9cdcfe; --cr-tk-macro: #4fc1ff; --cr-tk-constant: #4fc1ff; --cr-tk-macro-def: #569cd6; --cr-tk-number: #b5cea8;
   --cr-tk-string: #ce9178; --cr-tk-escape: #d7ba7d; --cr-tk-comment: #6a9955; --cr-tk-doc-tag: #569cd6; --cr-tk-pre: #c586c0; --cr-tk-op: #d4d4d4;
   --cr-bracket-1: #ffd700; --cr-bracket-2: #da70d6; --cr-bracket-3: #179fff;
   color-scheme: dark;
@@ -62,7 +62,7 @@ export const READER_CSS = `
   --cr-peek-bg: #f3f8fe; --cr-peek-border: #1a85ff; --cr-peek-match: rgba(245, 216, 2, 0.45);
   --cr-fold-bg: rgba(0, 0, 0, 0.06);
   --cr-tk-keyword: #0000ff; --cr-tk-control: #af00db; --cr-tk-type: #267f99; --cr-tk-type-keyword: #0000ff; --cr-tk-function: #795e26;
-  --cr-tk-variable: #001080; --cr-tk-member: #001080; --cr-tk-macro: #0070c1; --cr-tk-constant: #0070c1; --cr-tk-number: #098658;
+  --cr-tk-variable: #001080; --cr-tk-member: #001080; --cr-tk-macro: #0070c1; --cr-tk-constant: #0070c1; --cr-tk-macro-def: #0000ff; --cr-tk-number: #098658;
   --cr-tk-string: #a31515; --cr-tk-escape: #ee0000; --cr-tk-comment: #008000; --cr-tk-doc-tag: #0000ff; --cr-tk-pre: #af00db; --cr-tk-op: #1f1f1f;
   --cr-bracket-1: #0431fa; --cr-bracket-2: #319331; --cr-bracket-3: #7b3814;
   color-scheme: light;
@@ -475,6 +475,8 @@ export const READER_CSS = `
 .tk-variable-member { color: var(--cr-tk-member); }
 .tk-macro, .tk-constant { color: var(--cr-tk-macro); }
 .tk-constant { color: var(--cr-tk-constant); }
+/* The name a #define introduces: the preprocessor blue, which stands apart from the variable color */
+.tk-macro-definition { color: var(--cr-tk-macro-def); }
 .tk-number { color: var(--cr-tk-number); }
 .tk-string { color: var(--cr-tk-string); }
 .tk-string-escape { color: var(--cr-tk-escape); }
