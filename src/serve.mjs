@@ -11,7 +11,7 @@ import { join, resolve, basename, extname, isAbsolute } from 'node:path';
 import { collectInputs, modelFromInputs, renderHTML, INPUT_EXT } from './build.mjs';
 import { formatOf } from '../core/util.js';
 import { SourceRoot, SourceError, SYMBOL_GROUPS } from './source.mjs';
-import { grep } from './grep.mjs';
+import { grep, safePaths } from './grep.mjs';
 import { CallIndex } from './calls.mjs';
 
 export const REVIEW_FILE = 'agentfindings.review.json';
@@ -224,7 +224,7 @@ export function startServer(dir, opts = {}) {
       res.writeHead(200, { ...common, 'content-type': 'application/json; charset=utf-8' });
       try {
         const src = sourceRoot(url.searchParams.get('inv'));
-        res.end(JSON.stringify(src.ok ? src.symbols(url.searchParams.get('q'), { limit: Math.min(200, Number(url.searchParams.get('limit')) || 100), kinds: (url.searchParams.get('kinds') || '').split(',').filter((k) => SYMBOL_GROUPS.includes(k)) }) : { symbols: [], how: '' }));
+        res.end(JSON.stringify(src.ok ? src.symbols(url.searchParams.get('q'), { limit: Math.min(200, Number(url.searchParams.get('limit')) || 100), kinds: (url.searchParams.get('kinds') || '').split(',').filter((k) => SYMBOL_GROUPS.includes(k)), paths: safePaths(src.real, url.searchParams.getAll('path')) }) : { symbols: [], how: '' }));
       } catch (e) {
         res.end(JSON.stringify({ symbols: [], error: String(e && e.message ? e.message : e) }));
       }

@@ -1,11 +1,12 @@
 // 左の欄の「シンボル」: 関数・型・マクロなどを名前で探して、コードの欄で開く。
 //   - 何も打っていないときは、コードの欄で開いているファイルの記号（アウトライン）
 //   - 打つと、コードのフォルダ全体から探す（索引: tags か GTAGS。サーバーの /symbols）
+//   - 「探す場所」でフォルダを選ぶと、その下の定義だけから探す（全文検索と同じ選び方）
 //   - 図にある関数には「図」の印。押すと図で選ぶ
 // コードのフォルダが無いとき（1 枚の HTML）は、図にある関数だけから探す。
 
 import { h, clearEl } from './dom.js';
-import { symbolIcon } from '../reader/src/index.js';
+import { symbolIcon, FolderScope, MESSAGES_JA } from '../reader/src/index.js';
 
 export const SYM_KIND_JA = { function: '関数', func: '関数', struct: '構造体', union: '共用体', typedef: '型', type: '型', enum: '列挙', enumerator: '列挙子', macro: 'マクロ', define: 'マクロ', variable: '変数', var: '変数', member: 'メンバー', prototype: '宣言', class: 'クラス', method: 'メソッド' };
 // 絞り込みのまとまり（サーバーの symbolGroup と同じ分け方）
@@ -34,7 +35,11 @@ export class SymbolPane {
     this.chips = h('div', { class: 'sym-chips', role: 'radiogroup', 'aria-label': '種類で絞る' },
       ...SYM_GROUPS.map(([g, label]) => h('button', { class: 'sym-chip', role: 'radio', 'data-group': g, 'aria-checked': g === this.group ? 'true' : 'false', onclick: () => this.setGroup(g) }, label)));
     this.list = h('div', { class: 'sym-list', role: 'listbox', 'aria-label': 'シンボル' });
-    el.append(h('div', { class: 'sym-head' }, this.input), this.chips, this.info, this.list);
+    // 探す場所（コードのフォルダがあるときだけ）
+    this.scope = new FolderScope({ dirs: () => app.codeView.dirs(), messages: MESSAGES_JA, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', onClose: () => this.input.focus() });
+    this.scope.root.classList.add('sym-scope');
+    this.scope.on('change', () => this.refresh());
+    el.append(h('div', { class: 'sym-head' }, this.input), this.scope.root, this.chips, this.info, this.list);
     let t = 0;
     this.input.addEventListener('input', () => {
       clearTimeout(t);
@@ -55,6 +60,10 @@ export class SymbolPane {
     this.refresh();
   }
 
+  setTheme(theme) {
+    this.scope.setTheme(theme);
+  }
+
   focus() {
     this.input.focus();
     this.input.select();
@@ -69,6 +78,9 @@ export class SymbolPane {
     const q = this.input.value.trim();
     const my = ++this.seq;
     const live = !!(this.app.codeView && this.app.codeView.live);
+    this.scope.root.hidden = !live;
+    const paths = live ? this.scope.paths : [];
+    const where = paths.length ? `選んだフォルダ（${paths.join('、')}）` : 'すべてのファイル';
     let rows = [];
     let note = '';
     if (!q) {
@@ -77,16 +89,16 @@ export class SymbolPane {
       if (doc) {
         rows = this.app.codeView.symbolsFor({ doc }).map((s) => ({ name: s.name, kind: s.kind, file: doc.uri, line: s.line, detail: s.detail }));
         if (this.group) rows = rows.filter((s) => symGroup(s.kind) === this.group);
-        note = rows.length ? `${doc.uri.split('/').pop()} の記号 ${rows.length}（名前を打つと、すべてのファイルから探す）` : `${doc.uri.split('/').pop()} の記号は索引に無い（名前を打つと、すべてのファイルから探す）`;
-      } else note = '名前を打つと、すべてのファイルから探す。コードの欄でファイルを開くと、そのファイルの記号が出る';
+        note = rows.length ? `${doc.uri.split('/').pop()} の記号 ${rows.length}（名前を打つと、${where}から探す）` : `${doc.uri.split('/').pop()} の記号は索引に無い（名前を打つと、${where}から探す）`;
+      } else note = `名前を打つと、${where}から探す。コードの欄でファイルを開くと、そのファイルの記号が出る`;
     } else if (live) {
       try {
-        rows = (await this.app.codeView.workspaceSymbols({ query: q, kinds: this.group ? [this.group] : [] })).map((s) => ({ name: s.name, kind: s.kind, file: s.uri, line: s.line, detail: s.static ? 'static' : '' }));
+        rows = (await this.app.codeView.workspaceSymbols({ query: q, kinds: this.group ? [this.group] : [], paths })).map((s) => ({ name: s.name, kind: s.kind, file: s.uri, line: s.line, detail: s.static ? 'static' : '' }));
       } catch (e) {
         note = `探せなかった: ${e && e.message ? e.message : e}`;
       }
       if (my !== this.seq) return;
-      if (!note) note = rows.length ? `${rows.length} 件${rows.length >= 100 ? '（上から 100 件まで）' : ''}` : '見つからない（索引にある名前から探している）';
+      if (!note) note = (paths.length ? `${where}から ` : '') + (rows.length ? `${rows.length} 件${rows.length >= 100 ? '（上から 100 件まで）' : ''}` : '見つからない（索引にある名前から探している）');
     } else {
       // コードのフォルダが無い: 図にある関数から
       const lq = q.toLowerCase();

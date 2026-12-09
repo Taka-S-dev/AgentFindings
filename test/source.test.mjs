@@ -211,6 +211,30 @@ test('シンボル検索: 種類のまとまりで絞る（絞ってから上位
   }
 });
 
+test('シンボル検索: フォルダで絞る（名前を選ぶ前に絞るので、ほかのフォルダの名前に埋もれない）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentfindings-symdir-'));
+  try {
+    mkdirSync(join(dir, 'root', 'net', 'tcp'), { recursive: true });
+    mkdirSync(join(dir, 'root', 'fs'), { recursive: true });
+    mkdirSync(join(dir, 'root', 'network'), { recursive: true });
+    writeFileSync(join(dir, 'root', 'tags'), [
+      '!_TAG_FILE_FORMAT\t2\t/extended format/',
+      ...Array.from({ length: 30 }, (_, i) => `fs_read_${i}\tfs/r.c\t/^int fs_read_${i}(void)$/;"\tf\tline:${i + 1}`),
+      'read_frame\tnet/tcp/in.c\t/^int read_frame(void)$/;"\tf\tline:5',
+      'READ_MAX\tnet/n.h\t/^#define READ_MAX 9$/;"\td\tline:2',
+      'read_other\tnetwork/o.c\t/^int read_other(void)$/;"\tf\tline:1',
+    ].join('\n') + '\n');
+    const s = new SourceRoot(join(dir, 'root'));
+    const at = (o) => s.symbols('read', { limit: 5, ...o }).symbols.map((x) => `${x.name} ${x.file}`).sort();
+    assert.deepEqual(at({ paths: ['net'] }), ['READ_MAX net/n.h', 'read_frame net/tcp/in.c'], 'net の下だけ（network は別のフォルダ）');
+    assert.deepEqual(at({ paths: ['net/tcp', 'network'] }), ['read_frame net/tcp/in.c', 'read_other network/o.c'], '複数のフォルダ');
+    assert.deepEqual(at({ paths: ['net'], kinds: ['macro'] }), ['READ_MAX net/n.h'], '種類とも組み合わせる');
+    assert.equal(at({}).length, 5, '絞らなければ上限まで');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('シンボル検索の並び: 打ったとおりの名前を先に、「.」で始まるフォルダの写しは後ろに', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agentfindings-symord-'));
   try {

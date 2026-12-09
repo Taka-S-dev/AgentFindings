@@ -2582,6 +2582,7 @@ export class App {
     document.documentElement.dataset.theme = t;
     localStorage.setItem('agentfindings.theme', t);
     this.codeView.setTheme(t);
+    this.symbolPane.setTheme(t);
     for (const pin of this.pins.values()) pin.setTheme(t);
     if (this.finder.preview) this.finder.preview.setTheme(t);
     if (this.model) this.renderView();

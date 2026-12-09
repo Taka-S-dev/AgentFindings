@@ -403,7 +403,7 @@ export class CodeView {
       theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
       messages: MESSAGES_JA,
       search: (q) => this.grep(q),
-      dirs: async () => (await getJSON(this.inv('/dirs'))).dirs || [],
+      dirs: () => this.dirs(),
       // 結果の行に、エージェントの調査との関係を出す
       marks: (f, m) => {
         const a = this.answerIndex();
@@ -639,10 +639,20 @@ export class CodeView {
     return this._answer;
   }
 
+  // コードのフォルダの下のフォルダ（探す場所を選ぶため）
+  async dirs() {
+    if (!this.live) return [];
+    return (await getJSON(this.inv('/dirs'))).dirs || [];
+  }
+
+  // ctx.paths: 探すフォルダ（無ければすべて）
   async workspaceSymbols(ctx) {
     if (!this.live) return [];
-    const kinds = ctx.kinds && ctx.kinds.length ? `&kinds=${encodeURIComponent(ctx.kinds.join(','))}` : '';
-    const v = await getJSON(this.inv(`/symbols?q=${encodeURIComponent(ctx.query)}&limit=100${kinds}`));
+    const p = new URLSearchParams({ q: ctx.query, limit: '100' });
+    if (ctx.kinds && ctx.kinds.length) p.set('kinds', ctx.kinds.join(','));
+    for (const d of ctx.paths || []) p.append('path', d);
+    const v = await getJSON(this.inv(`/symbols?${p}`));
+    if (v.error) throw new Error(v.error);
     return (v.symbols || []).map((s) => ({ name: s.name, kind: s.kind, uri: s.file, line: s.line, static: s.static, detail: s.text }));
   }
 

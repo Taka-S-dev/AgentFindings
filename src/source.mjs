@@ -214,8 +214,8 @@ export class SourceRoot {
     return this._ctags;
   }
 
-  runGlobal(args) {
-    const out = execFileSync(this.globalCmd, args, { cwd: this.real, encoding: 'utf8', timeout: 10000, maxBuffer: 16 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  runGlobal(args, o = {}) {
+    const out = execFileSync(this.globalCmd, args, { cwd: this.real, encoding: 'utf8', timeout: o.timeout || 10000, maxBuffer: o.maxBuffer || 16 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     const res = [];
     for (const line of out.split(/\r?\n/)) {
       const m = /^(\S+)\s+(\d+)\s+(\S+)\s?(.*)$/.exec(line);
@@ -249,8 +249,32 @@ export class SourceRoot {
     return names;
   }
 
+  // フォルダの下にある定義（ルートからの相対のフォルダ。確かめてから渡す）。30 秒は覚えておく
+  // GTAGS は global -S でフォルダに絞って全部引く。ctags は索引の中から拾う
+  defsUnder(dir) {
+    const kind = this.indexInfo().kind;
+    const now = Date.now();
+    const cache = this._under || (this._under = new Map());
+    const hit = cache.get(dir);
+    if (hit && hit.kind === kind && now - hit.at < 30000) return hit.defs;
+    let defs = [];
+    if (kind === 'ctags') {
+      for (const es of this.ctags().byName.values()) for (const e of es) if (e.file === dir || e.file.startsWith(dir + '/')) defs.push(e);
+    } else if (kind === 'gtags') {
+      try {
+        defs = this.runGlobal(['-x', '-S', dir, '--', '.*'], { timeout: 20000, maxBuffer: 128 * 1024 * 1024 });
+      } catch {
+        throw new Error(`${dir} の定義を索引から引けなかった（多すぎるか、時間がかかりすぎた。もっと下のフォルダを選ぶ）`);
+      }
+    }
+    if (cache.size > 20) cache.clear();
+    cache.set(dir, { kind, at: now, defs });
+    return defs;
+  }
+
   // 記号の検索: 空白で区切ると、その順に含むもの（recipe save → recipe_save）。
   // 一語なら略して打ってもよい（ファイル名と同じ探し方）。定義の場所と種類を付けて返す
+  // opts.paths: ルートからの相対のフォルダ。あれば、その下にある定義だけから探す（名前を選ぶ前に絞る）
   symbols(query, opts = {}) {
     const q = String(query || '').trim();
     const limit = opts.limit || 100;
@@ -258,9 +282,25 @@ export class SourceRoot {
     // opts.kinds: 種類のまとまりで絞る（無ければすべて）
     const groups = opts.kinds && opts.kinds.length ? new Set(opts.kinds) : null;
     const inGroup = (k) => !groups || groups.has(symbolGroup(k));
-    let names = this.allNames();
-    // ctags なら、名前を選ぶ前に種類で絞れる（絞ったあとの上位を返す）
-    if (groups && this.indexInfo().kind === 'ctags') {
+    // フォルダで絞るときは、その下の定義を先に集めて、そこから名前を選ぶ
+    let scoped = null;
+    if (opts.paths && opts.paths.length) {
+      scoped = new Map();
+      const seen = new Set();
+      for (const dir of opts.paths) {
+        for (const e of this.defsUnder(dir)) {
+          const key = `${e.name}|${e.file}|${e.line}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (!scoped.has(e.name)) scoped.set(e.name, []);
+          scoped.get(e.name).push(e);
+        }
+      }
+    }
+    let names = scoped ? [...scoped.keys()] : this.allNames();
+    // ctags か、フォルダで絞ったときは、名前を選ぶ前に種類で絞れる（絞ったあとの上位を返す）
+    if (groups && scoped) names = names.filter((n) => scoped.get(n).some((e) => inGroup(e.kind)));
+    else if (groups && this.indexInfo().kind === 'ctags') {
       const t = this.ctags();
       names = names.filter((n) => (t.byName.get(n) || []).some((e) => inGroup(e.kind)));
     }
@@ -273,10 +313,12 @@ export class SourceRoot {
     // 打ったとおり（大文字小文字も）に一致する名前を一番前に
     scored.sort((a, b) => (b.name === q ? 1 : 0) - (a.name === q ? 1 : 0) || b.s - a.s || a.name.length - b.name.length || a.name.localeCompare(b.name));
     // GTAGS は種類が引くまで分からないので、絞るときは多めに引いてから絞る
-    const top = scored.slice(0, groups && this.indexInfo().kind !== 'ctags' ? Math.min(limit * 4, 400) : limit);
+    const top = scored.slice(0, groups && !scoped && this.indexInfo().kind !== 'ctags' ? Math.min(limit * 4, 400) : limit);
     const kind = this.indexInfo().kind;
     let defs = [];
-    if (kind === 'ctags') {
+    if (scoped) {
+      for (const { name } of top) for (const e of scoped.get(name) || []) defs.push(kind === 'ctags' ? this.withLine(e) : e);
+    } else if (kind === 'ctags') {
       const t = this.ctags();
       for (const { name } of top) for (const e of t.byName.get(name) || []) defs.push(this.withLine(e));
     } else if (kind === 'gtags' && top.length) {
@@ -307,7 +349,7 @@ export class SourceRoot {
     // 「.」で始まるフォルダ（.history・.git などの写し）の中は、本物より後ろに
     const hidden = (f) => (/(^|\/)\.[^/]/.test(f) ? 1 : 0);
     defs.sort((a, b) => rank.get(a.name) - rank.get(b.name) || hidden(a.file) - hidden(b.file) || a.file.localeCompare(b.file) || a.line - b.line);
-    return { symbols: defs.slice(0, limit * 2).map((d) => this.fixText({ ...d })).map((d) => ({ name: d.name, kind: d.kind, file: d.file, line: d.line, static: !!d.static, text: String(d.text || '').trim().slice(0, 200) })), how: kind, total: scored.length };
+    return { symbols: defs.slice(0, limit * 2).map((d) => this.fixText({ ...d })).map((d) => ({ name: d.name, kind: d.kind, file: d.file, line: d.line, static: !!d.static, text: String(d.text || '').trim().slice(0, 200) })), how: kind, total: scored.length, paths: scoped ? [...opts.paths] : [] };
   }
 
   // 名前の定義（索引から）。同じファイルのものを先に、関数を先に並べる。

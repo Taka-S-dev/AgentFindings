@@ -370,7 +370,7 @@ pre.code .elided { display: block; color: var(--dim); padding: 2px 10px 2px 62px
 .sidebar .graph-side { width: auto; border-right: 0; flex-shrink: 1; }
 .side-split { flex: none; width: 4px; margin-right: -2px; cursor: col-resize; position: relative; z-index: 2; border-left: 1px solid var(--line); }
 .side-split:hover { background: var(--muted); }
-.sidebar .cr-explorer, .sidebar .cr-search, .sidebar .cr-calls, .code-pane .cr-explorer { --cr-widget-bg: var(--panel); --cr-widget-border: var(--line); --cr-input-bg: var(--bg); --cr-fg: var(--ink); --cr-muted: var(--muted); --cr-font: var(--font); --cr-ui-font: var(--font-ui); }
+.sidebar .cr-explorer, .sidebar .cr-search, .sidebar .cr-scope, .sidebar .cr-calls, .code-pane .cr-explorer { --cr-widget-bg: var(--panel); --cr-widget-border: var(--line); --cr-input-bg: var(--bg); --cr-fg: var(--ink); --cr-muted: var(--muted); --cr-font: var(--font); --cr-ui-font: var(--font-ui); }
 .code-host { flex: 1; min-height: 0; position: relative; }
 .cr-ex-badge.av-idx { color: var(--dim); border-style: dashed; }
 .code-host[hidden] { display: none; }
@@ -1097,6 +1097,8 @@ select.btn { padding: 0 6px; }
 .sym-input { width: 100%; box-sizing: border-box; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); font: 12.5px var(--font); }
 .sym-input:focus { border-color: var(--accent); outline: none; }
 .sym-info { flex: none; padding: 0 10px 6px; }
+.sym-scope { flex: none; padding-bottom: 6px; }
+.sym-scope .cr-s-scope-row { margin: 0 8px; }
 .sym-list { flex: 1; min-height: 0; overflow: auto; }
 .sym-row { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 10px; cursor: pointer; white-space: nowrap; }
 .sym-row:hover { background: var(--panel-2); }
