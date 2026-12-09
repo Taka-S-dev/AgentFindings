@@ -44,8 +44,9 @@ const HELP = `agentfindings ${packageVersion()} — コードを調べた結果�
       draw.io の図を、解説の場面に置ける SVG（図を含めた .drawio.svg）に書き出す。手元の draw.io を使う。
       部品に付けた ref（関数）と claim（主張）を画面が読み、図の関数・主張に結ぶ。
       書き出した .drawio.svg は draw.io で開いて直せる。
-  agentfindings new <記録.json> [--title T] [--question Q]
-      調査の記録のひな形を書く（既にあれば書かない）。
+  agentfindings new <記録.json> [--title T] [--question Q] [--example]
+      調査の記録のひな形を書く（既にあれば書かない）。--example なら、主張・根拠・読んだ範囲などの
+      書き方の例を 1 件ずつ入れる（「（例）」で始まる。残っていると check が知らせる）。
   agentfindings skill install <フォルダ>
       エージェント向けの手順（調査の記録の書き方・確かめ方）を、使うエージェントが skill を読むフォルダに入れる
       （<フォルダ>/SKILL.md）。手順の中のコマンドと文書の場所は、このリポジトリの場所に書き換える。
@@ -83,6 +84,7 @@ function parseArgs(argv) {
     else if (a === '--json') args.json = true;
     else if (a === '--strict') args.strict = true;
     else if (a === '--force') args.force = true;
+    else if (a === '--example') args.example = true;
     else if (a === '-h' || a === '--help') args.help = true;
     else if (a === '-v' || a === '--version') args.version = true;
     else if (a.startsWith('-') && a !== '-') throw new Error(`知らない引数: ${a}`);
@@ -233,7 +235,7 @@ export async function main(argv, io = {}) {
         if (!file) throw new Error('書くファイルの名前を渡す');
         if (existsSync(file) && !args.force) throw new Error(`${file} は既にある（上書きするなら --force）`);
         ensureDir(file);
-        writeFileSync(file, JSON.stringify(investigationSkeleton(args.title, args.question), null, 2) + '\n', 'utf8');
+        writeFileSync(file, JSON.stringify(investigationSkeleton(args.title, args.question, { example: !!args.example }), null, 2) + '\n', 'utf8');
         err(`書いた: ${resolve(file)}`);
         return 0;
       }

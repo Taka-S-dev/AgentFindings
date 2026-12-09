@@ -99,6 +99,18 @@ function notice(doc, level, text) {
   if (text) doc.notices.push({ level, text });
 }
 
+// 2 行以上あり、空でない行がどれも 1 つの JSON として読めるか（先の 50 行だけ見る）
+function isJsonLines(text) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 50);
+  if (lines.length < 2) return false;
+  try {
+    for (const l of lines) JSON.parse(l);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // 入力 1 つを読む。text は文字のまま（JSON か Mermaid）。
 export function normalizeText(id, name, text, opts = {}) {
   let value;
@@ -114,7 +126,10 @@ export function normalizeText(id, name, text, opts = {}) {
       value = JSON.parse(trimmed);
     } catch (e) {
       const doc = newDoc(id, name, 'unknown', t);
-      notice(doc, 'error', `JSON として読めない: ${e.message}`);
+      if (isJsonLines(trimmed)) {
+        // rg --json などの、1 行に 1 つずつ並ぶ形。どこを見ればよいかを言う（構文の位置だけでは直せない）
+        notice(doc, 'error', '1 行に JSON が 1 つずつ並ぶ形（JSON Lines。rg --json の出力など）は読めない。検索で見つけた行は、調査の記録の主張の根拠（evidence の file・line）に書く。書き方は docs/investigation-format.md、ひな形は agentfindings new');
+      } else notice(doc, 'error', `JSON として読めない: ${e.message}`);
       return doc;
     }
   } else {

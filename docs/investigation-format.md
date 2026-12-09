@@ -3,7 +3,8 @@
 ## 調査の記録（`"agentfindings": "investigation/1"`）
 
 エージェントが書き、人が画面で読む。次のセッションのエージェントも読む。
-`agentfindings new <file>` でひな形ができる。JSON Schema は
+`agentfindings new <file>` でひな形ができる（`--example` なら、主張・根拠・読んだ範囲などの書き方の例を 1 件ずつ入れる。
+例は「（例）」で始まり、残っていると `check` が知らせる）。JSON Schema は
 [schemas/investigation.schema.json](../schemas/investigation.schema.json)。
 
 ```json
@@ -73,6 +74,7 @@
 | `ambiguous-node` | 同じ名前の定義が複数あり、どれのことか決まらない |
 | `input-missing` | 記録が挙げている入力が読み込まれていない |
 | `unknown-input` | 形を知らない入力 |
+| `example-left` | ひな形の書き方の例（「（例）」で始まる文）が残っている |
 
 要注意（error）があれば `check` は終了コード 1 を返す。`--strict` なら注意（warn）でも 1。
 

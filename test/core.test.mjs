@@ -302,3 +302,25 @@ test('セッション: 見ていた状態をファイルの形にして戻し、
   assert.deepEqual([net.folder, net.root, net.states.a.codeRoot], ['', '', '']);
   assert.equal(cleanSession({ agentfindings: 'session/1', folder: 'C:\\work\\inv' }).folder, 'C:\\work\\inv');
 });
+
+test('1 行に JSON が 1 つずつ並ぶ入力は、その形だと言い、根拠の書き場所を案内する', () => {
+  const d = normalizeText('d0', 'rg.jsonl', '{"type":"begin"}\n{"type":"match","data":{}}\n{"type":"end"}\n');
+  assert.equal(d.notices[0].level, 'error');
+  assert.match(d.notices[0].text, /1 行に JSON が 1 つずつ/);
+  assert.match(d.notices[0].text, /evidence/);
+  // ただ壊れた JSON は、これまでどおり位置を言う
+  assert.match(normalizeText('d0', 'x.json', '{"a": 1,,}').notices[0].text, /JSON として読めない/);
+});
+
+test('ひな形の書き方の例は、残っていれば check が知らせ、例の主張は確かめたとは出ない', async () => {
+  const { investigationSkeleton, exampleFieldsLeft } = await import('../core/investigation.js');
+  assert.deepEqual(exampleFieldsLeft(investigationSkeleton('t', 'q')), []);
+  const ex1 = investigationSkeleton('t', 'q', { example: true });
+  assert.ok(ex1.claims.every((c) => c.status !== 'verified'));
+  const m = buildModel([normalizeValue('d0', 'i.json', ex1)]);
+  const l = m.lint.find((x) => x.code === 'example-left');
+  assert.ok(l);
+  assert.match(l.text, /claims/);
+  const done = { ...ex1, claims: [{ ...ex1.claims[0], text: 'A は B を呼ぶ' }] };
+  assert.ok(!exampleFieldsLeft(done).includes('claims'));
+});

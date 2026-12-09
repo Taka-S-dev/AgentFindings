@@ -117,8 +117,13 @@ export function normalizeInvestigation(doc, v) {
 }
 
 // 新しい記録のひな形（CLI の new が書く）。
-export function investigationSkeleton(title, question) {
-  return {
+// ひな形に入れる書き方の例の印。残っていれば check が知らせる
+export const EXAMPLE_MARK = '（例）';
+
+// 調査の記録のひな形。example なら、主張・根拠・読んだ範囲などを 1 件ずつ、書き換えるか消す前提で入れる
+// （例の主張は status を open にしておく。消し忘れても「確かめた」とは出ない）
+export function investigationSkeleton(title, question, opts = {}) {
+  const inv = {
     agentfindings: 'investigation/1',
     title: title || '',
     question: question || '',
@@ -135,4 +140,33 @@ export function investigationSkeleton(title, question) {
     notes: [],
     log: [],
   };
+  if (!opts.example) return inv;
+  const ex = (t) => `${EXAMPLE_MARK}${t}`;
+  inv.conclusion.text = ex('問いへの答えを 1〜2 文で。支える主張の id を claims に並べる');
+  inv.conclusion.claims = ['c1'];
+  inv.claims = [{
+    id: 'c1',
+    text: ex('関数 A は関数 B を 120 行で呼ぶ'),
+    status: 'open',
+    evidence: ['src/a.c:120'],
+    how: ex('何をして確かめたか（読んだ行・使ったコマンド）。status を verified にするなら要る'),
+  }];
+  inv.reads = [{ file: 'src/a.c', start: 100, end: 140, purpose: ex('A の本文を読んだ') }];
+  inv.questions = [{ id: 'q1', text: ex('まだ分からないこと'), status: 'open' }];
+  inv.cuts = [{ text: ex('追わなかった道'), why: ex('問いの外など') }];
+  inv.next = [ex('次にやること')];
+  return inv;
+}
+
+// ひな形の例のまま残っている欄の名前
+export function exampleFieldsLeft(inv) {
+  if (!inv) return [];
+  const has = (t) => typeof t === 'string' && t.startsWith(EXAMPLE_MARK);
+  const out = [];
+  if (inv.conclusion && has(inv.conclusion.text)) out.push('conclusion');
+  for (const [k, list, f] of [['claims', inv.claims, 'text'], ['reads', inv.reads, 'purpose'], ['questions', inv.questions, 'text'], ['cuts', inv.cuts, 'text']]) {
+    if ((list || []).some((x) => x && has(x[f]))) out.push(k);
+  }
+  if ((inv.next || []).some((x) => has(typeof x === 'string' ? x : x && x.text))) out.push('next');
+  return out;
 }

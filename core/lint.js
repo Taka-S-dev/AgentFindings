@@ -2,6 +2,7 @@
 // level: error は「このままでは誤解を生む」、warn は「人が見て判断すること」、info は案内。
 
 import { arr, confRank } from './util.js';
+import { exampleFieldsLeft } from './investigation.js';
 
 function samePath(a, b) {
   return a.replace(/^\.\//, '') === b.replace(/^\.\//, '');
@@ -62,6 +63,8 @@ export function lintModel(model, docs) {
     add('info', 'no-investigation', '調査の記録が無い。結論・確かめたこと・まだ分からないことは書かれていない');
     return out;
   }
+  const examples = exampleFieldsLeft(inv);
+  if (examples.length) add('warn', 'example-left', `調査の記録に、ひな形の書き方の例（「（例）」で始まる文）が残っている: ${examples.join('・')}。書き換えるか消す`);
 
   const locs = [];
   for (const d of docs) for (const l of arr(d.locations)) locs.push(l);
