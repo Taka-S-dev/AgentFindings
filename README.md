@@ -198,6 +198,15 @@ dotnet build -c Release desktop
 node bin/agentfindings.mjs open examples/demo.html --check out   # 各タブの写真・エラー・止めた通信を out/report.json に
 ```
 
+`dotnet build` が「NETSDK1045」（その SDK は .NET 10 を作れない）で止まるときは、PATH の先に古い SDK の
+`dotnet` があることが多い（32 ビット版の `C:\Program Files (x86)\dotnet` など）。`dotnet --list-sdks` で
+.NET 10 の SDK が出るかを確かめ、出なければ 64 ビット版を場所ごと指定して作る:
+
+```sh
+"C:\Program Files\dotnet\dotnet.exe" --list-sdks
+"C:\Program Files\dotnet\dotnet.exe" build -c Release desktop
+```
+
 止められないもの: 同じ PC で動くほかのプログラムは、HTML ファイルや 127.0.0.1 のサーバーを読める。
 WebView2 Runtime 自体の更新や診断データは Windows の設定に従う。
 

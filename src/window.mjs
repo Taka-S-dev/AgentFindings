@@ -12,7 +12,7 @@ export const WINDOW_EXE = join(ROOT, 'desktop', 'bin', 'Release', 'net10.0-windo
 export function findWindowExe(env = process.env) {
   const p = env.AGENTFINDINGS_WINDOW || WINDOW_EXE;
   if (process.platform !== 'win32') throw new Error('専用の窓は Windows だけ（WebView2 を使う）');
-  if (!existsSync(p)) throw new Error(`専用の窓がまだ無い: ${p}\n  作るには: dotnet build -c Release desktop`);
+  if (!existsSync(p)) throw new Error(`専用の窓がまだ無い: ${p}\n  作るには: dotnet build -c Release desktop（.NET 10 の SDK が要る。dotnet --list-sdks で確かめる。止まるときは README の「専用の窓」）`);
   return p;
 }
 
