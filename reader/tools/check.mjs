@@ -190,6 +190,7 @@ export async function run(outDir) {
     await click(p.x, p.y, 2);
     await sleep(400);
     check('Ctrl+click goes to the definition', (await evaluate('window.reader.getCursor().line')) === 14);
+    check('Ctrl+click closes the Ctrl-hover card', !(await evaluate('!!document.querySelector(".cr-hover")')));
     await key('ArrowLeft', 1);
     await sleep(300);
     check('Alt+Left goes back', (await evaluate('window.reader.getCursor().line')) === 36);

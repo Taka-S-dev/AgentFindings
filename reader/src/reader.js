@@ -1801,6 +1801,8 @@ export class CodeReader {
     const nav = this.options.navigateOnClick;
     if (word && p.overText && ev.detail === 1 && !ev.shiftKey && ((nav === 'mod' && mod) || (nav === 'click' && !mod))) {
       this.setSelection(p.pos, p.pos, { reveal: false, reason: 'click' });
+      // The Ctrl-hover card has done its job; leaving it up puts it next to the place jumped to
+      this.hover.hide(true);
       this.goToDefinition(p.pos);
       return;
     }
