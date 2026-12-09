@@ -106,6 +106,7 @@ export class App {
     this.buildDom();
     this.readHash();
     this.wb.opts.solo = this.solo;
+    this.wb.opts.soloGroup = [...this.soloIds];
     const fresh = !localStorage.getItem('agentfindings.layout');
     this.wb.load();
     if (fresh && !this.solo) {
@@ -244,8 +245,9 @@ export class App {
       onActivate: (id) => this.viewActivated(id),
       onLayout: () => this.layoutChanged(),
       onPopout: (id, at) => this.popView(id, at),
+      onPopoutGroup: (region) => this.popGroup(region),
       onDock: (id, region, split) => this.dockView(id, region, split),
-      onFocusPopup: (id) => { const p = this.popups.get(id); if (p && p.win && !p.win.closed) p.win.focus(); },
+      onFocusPopup: (id) => this.focusPopup(id),
       onCloseView: (id) => (this.pins.has(id) ? this.closePin(id) : this.hideTab(id)),
     });
     this.popups = new Map(); // id -> { win, timer, pos }
@@ -340,6 +342,12 @@ export class App {
   }
 
   viewActivated(id) {
+    // まとめて出した窓: 切り替えたタブを、この窓のいまのビューにする（題名・# もそれに合わせる）
+    if (this.solo && this.soloIds.has(id) && this.solo !== id) {
+      this.solo = id;
+      this.updateDocTitle();
+      this.toOpener({ type: 'active', view: id });
+    }
     const ex = this.codeView.explorer;
     const r = id === 'code' ? this.codeView.reader : this.pins.has(id) ? this.pins.get(id).reader : null;
     if (ex && r && r.uri) ex.reveal(r.uri);
@@ -836,8 +844,8 @@ export class App {
 
   // ビューを出す（どの置き場所にあっても）。opts は経路・入力のビューに渡す
   setTab(id, opts) {
-    // 別の窓は、そのビューから動かない
-    if (this.solo && id !== this.solo) return;
+    // 別の窓は、出したビュー（まとめて出したならその組）から動かない
+    if (this.solo && !this.soloIds.has(id)) return;
     // 図にしか関係しない選択（矢印・一覧）は、図と概要以外へ移るときに閉じる
     if (id !== 'graph' && id !== 'summary' && this.sel && ['edge', 'cuts', 'nodes'].includes(this.sel.type)) {
       this.sel = null;
@@ -907,11 +915,13 @@ export class App {
   // 別の窓は、同じページをそのビューだけで開いたもの（#pane=ビュー）。見張りでの読み直しは各窓が自分でする。
   // 別の窓で押した箱・線は、元の窓へ知らせて元の窓で開く。コードを別の窓に出しているなら、元の窓からそこへ知らせる。
 
-  paneHash(id, pos) {
+  paneHash(id, pos, group) {
     const p = new URLSearchParams();
     if (this.inv && this.invs.length > 1) p.set('inv', this.inv);
     p.set('tab', id);
     p.set('pane', id);
+    // まとめて出した窓: 同じ窓に置くビューの並び
+    if (group && group.length > 1) p.set('group', group.join(','));
     if (id === 'explain' && pos) p.set('ex', `${pos.i}.${pos.s}.${pos.step}`);
     const pin = this.pins.get(id);
     if (pin) {
@@ -925,7 +935,7 @@ export class App {
   popView(id, at) {
     const cur = this.popups.get(id);
     if (cur && cur.win && !cur.win.closed) {
-      cur.win.focus();
+      this.focusPopup(id);
       return true;
     }
     const pos = id === 'explain' ? (this.explainView ? this.explainView.pos() : this.explainPos) : null;
@@ -955,6 +965,10 @@ export class App {
   // 別の窓が閉じた（か閉じる）: 元の置き場所に戻す
   unpop(id, region, split) {
     const e = this.popups.get(id);
+    if (e && e.group) {
+      this.unpopGroup(e, id, region, split);
+      return;
+    }
     if (e) {
       clearInterval(e.timer);
       if (e.win && !e.win.closed) e.win.close();
@@ -972,6 +986,74 @@ export class App {
     else this.wb.activate(id);
   }
 
+  // 置き場所のタブをまとめて 1 つの別の窓に出す（その窓の中でタブを切り替えて見る）。固定したコードは入れない
+  popGroup(region) {
+    const ids = this.wb.viewsIn(region).filter((id) => !this.pins.has(id));
+    if (ids.length < 2) return ids.length ? this.popView(ids[0]) : false;
+    const active = ids.includes(this.wb.state.active[region]) ? this.wb.state.active[region] : ids[0];
+    const pos = ids.includes('explain') ? (this.explainView ? this.explainView.pos() : this.explainPos) : null;
+    const url = `${location.href.split('#')[0]}#${this.paneHash(active, pos, ids)}`;
+    const w = Math.max(900, Math.round(screen.availWidth * 0.6));
+    const hh = Math.max(600, Math.round(screen.availHeight * 0.85));
+    const win = window.open(url, `agentfindings-group-${region}-${Date.now()}`, `popup,width=${w},height=${hh}`);
+    if (!win) {
+      toast('別の窓を開けなかった（窓を開くのを止められた）');
+      return false;
+    }
+    // 組の全部で 1 つの記録を共有する（どのタブから戻しても、組ごと戻る）
+    const entry = { win, pos, group: ids, region, active };
+    entry.timer = setInterval(() => {
+      if (win.closed) this.unpop(ids[0]);
+    }, 500);
+    for (const id of ids) {
+      this.popups.set(id, entry);
+      this.wb.popped.add(id);
+    }
+    // 真ん中を丸ごと出したなら、空いた真ん中はしまい、下のコードを縦いっぱいに使う（戻すと開く）
+    const st = this.wb.state;
+    if (region === 'center' && !this.wb.viewsIn('center').length && this.wb.viewsIn('bottom').length) {
+      st.closed.center = true;
+      st.closed.bottom = false;
+    }
+    this.wb.refresh();
+    return true;
+  }
+
+  // まとめて出した窓が閉じた（か戻す）: 組のビューを、戻す先（無ければ元の置き場所）に戻す。want を見えるようにする
+  unpopGroup(e, want, region, split) {
+    clearInterval(e.timer);
+    if (e.win && !e.win.closed) e.win.close();
+    if (e.pos) this.explainPos = e.pos;
+    for (const id of e.group) {
+      if (this.popups.get(id) === e) this.popups.delete(id);
+      this.wb.popped.delete(id);
+    }
+    // 前に出すのは、戻すときに選んだタブか、その窓で最後に見ていたタブ
+    const front = (region ? want : e.active) || want;
+    const to = region || e.region;
+    const st = this.wb.state;
+    if (!to || !this.wb.views.has(front)) {
+      this.wb.refresh();
+      return;
+    }
+    // 組の並びはそのまま（出す前と同じ順）で、戻す先に置く
+    if (to === 'center2' && split) st.split = split;
+    for (const id of e.group) if (this.wb.views.has(id)) st.place[id] = to;
+    st.active[to] = front;
+    if (to in st.closed) st.closed[to] = false;
+    st.max = null;
+    this.wb.refresh();
+    this.viewActivated(front);
+  }
+
+  // 別の窓に出しているビューの窓を前に出す（まとめて出した窓なら、そのタブに切り替える）
+  focusPopup(id) {
+    const p = this.popups.get(id);
+    if (!p || !p.win || p.win.closed) return;
+    if (p.group) p.win.postMessage({ agentfindings: 'pane', type: 'activate', view: id }, location.protocol === 'file:' ? '*' : location.origin);
+    p.win.focus();
+  }
+
   // 別の窓から戻す（窓の menu か、タブを元の窓へドラッグ）
   dockView(id, region, split) {
     if (this.solo) {
@@ -987,8 +1069,15 @@ export class App {
     if (!d || d.agentfindings !== 'pane') return;
     if (location.protocol !== 'file:' && ev.origin !== location.origin) return;
     if (this.solo) {
-      // 別の窓の側: 元の窓からの知らせ（コードを出している窓だけが受ける）
-      if (ev.source !== window.opener || this.solo !== 'code') return;
+      // 別の窓の側: 元の窓からの知らせ
+      if (ev.source !== window.opener) return;
+      // まとめて出した窓: 元の窓で選んだタブに切り替える
+      if (d.type === 'activate' && this.soloIds.has(d.view)) {
+        this.wb.activate(d.view);
+        return;
+      }
+      // ここから先は、コードを出している窓だけが受ける
+      if (!this.soloIds.has('code')) return;
       if (d.type === 'code' && d.sel) this.openCodeFor(d.sel);
       else if (d.type === 'codeAt' && typeof d.file === 'string') this.codeView.open(d.file, Number(d.line) || 1);
       else if (d.type === 'callouts' && Array.isArray(d.list)) this.codeView.setCallouts(d.list, d.focus || null);
@@ -998,7 +1087,12 @@ export class App {
     if (!id) return;
     const e = this.popups.get(id);
     if (d.type === 'pos' && d.pos) e.pos = d.pos;
-    else if (d.type === 'dock') this.unpop(id, d.region || this.wb.regionOf(id), d.split);
+    else if (d.type === 'active' && e.group && e.group.includes(d.view)) e.active = d.view;
+    else if (d.type === 'dock') {
+      // まとめて出した窓からは組ごと戻る。前に出すのは、その窓で見ていたタブ
+      const want = e.group && e.group.includes(d.view) ? d.view : id;
+      this.unpop(want, d.region || this.wb.regionOf(want), d.split);
+    }
     else if (d.type === 'select' && d.sel) this.select(d.sel);
     else if (d.type === 'pin' && d.place && typeof d.place.uri === 'string') this.pinCode(cleanPlace(d.place), d.how === 'window' ? 'window' : 'side');
     else if (d.type === 'pinAt' && d.place && typeof d.place.uri === 'string' && this.pins.has(id)) this.pins.get(id).moveTo(cleanPlace(d.place));
@@ -1014,7 +1108,7 @@ export class App {
 
   // 解説の場面がコードに付けた吹き出しを、コードの欄に出す（コードが別の窓なら、そこへ。解説が別の窓なら元の窓に頼む）
   showCallouts(list, focus) {
-    if (this.solo && this.solo !== 'code') {
+    if (this.solo && !this.soloIds.has('code')) {
       this.toOpener({ type: 'callouts', list, focus });
       return;
     }
@@ -1055,10 +1149,11 @@ export class App {
     };
     const localSelect = this.select.bind(this);
     this.select = (sel) => {
-      if (this.solo === 'graph') localSelect(sel);
+      // 図をこの窓に出しているなら、この窓の図でも選ぶ（まとめて出した窓の概要・経路から押しても）
+      if (this.soloIds.has('graph')) localSelect(sel);
       if (sel) send({ type: 'select', sel });
     };
-    if (this.solo !== 'code') this.openCodeFor = (sel) => sel && send({ type: 'code', sel });
+    if (!this.soloIds.has('code')) this.openCodeFor = (sel) => sel && send({ type: 'code', sel });
     this.sendPane = send;
   }
 
@@ -2851,6 +2946,9 @@ export class App {
     const pinAt = /^(.+):(\d+)$/.exec(p.get('pin') || '');
     if (/^pin-\d+$/.test(pane) && pinAt && !this.pins.has(pane)) this.addPin(pane, { uri: pinAt[1], line: Number(pinAt[2]), name: p.get('pn') || '' });
     this.solo = this.wb.views.has(pane) ? pane : '';
+    // まとめて出した窓: #group=概要,図,… （出したビューの組。pane はそのうち最初に見せるもの）
+    const group = (p.get('group') || '').split(',').filter((x) => this.wb.views.has(x) && !/^pin-/.test(x));
+    this.soloIds = new Set(this.solo ? (group.includes(this.solo) ? group : [this.solo]) : []);
     const ex = /^(\d+)\.(\d+)\.(\d+)$/.exec(p.get('ex') || '');
     if (ex) this.explainPos = { i: Number(ex[1]), s: Number(ex[2]), step: Number(ex[3]) };
     if (this.solo) this.tab = this.solo;
@@ -2863,8 +2961,8 @@ export class App {
 
   writeHash() {
     if (this.solo) {
-      const pos = this.solo === 'explain' ? (this.explainView ? this.explainView.pos() : this.explainPos) : null;
-      history.replaceState(null, '', '#' + this.paneHash(this.solo, pos));
+      const pos = this.soloIds.has('explain') ? (this.explainView ? this.explainView.pos() : this.explainPos) : null;
+      history.replaceState(null, '', '#' + this.paneHash(this.solo, pos, [...this.soloIds]));
       // 元の窓に、いまの場面を知らせる（戻したとき同じ場面から続ける）
       if (pos) this.toOpener({ type: 'pos', pos: { ...pos } });
       return;

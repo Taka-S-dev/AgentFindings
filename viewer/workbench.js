@@ -169,8 +169,10 @@ function underButton(ev) {
 }
 
 export class Workbench {
-  // opts: { solo: ビュー id（別の窓のとき）, label(id) → 中身, icon(id) → 要素, onShow(id), onHide(id), onLayout(),
-  //         onPopout(id, at) → 開けたら true, onDock(id, region), onActivate(id), onCloseView(id), popped: () => Set }
+  // opts: { solo: ビュー id（別の窓のとき）, soloGroup: 別の窓にまとめて出したビューの id の並び,
+  //         label(id) → 中身, icon(id) → 要素, onShow(id), onHide(id), onLayout(),
+  //         onPopout(id, at) → 開けたら true, onPopoutGroup(region) → 置き場所のタブをまとめて別の窓に,
+  //         onDock(id, region), onActivate(id), onCloseView(id), popped: () => Set }
   constructor(opts) {
     this.opts = opts;
     this.views = new Map();
@@ -243,8 +245,10 @@ export class Workbench {
     // 前の版で覚えた並び（v が無い）は、右の欄を開いたまま覚えていることがあるので、一度だけしまう
     if (!s.v && s.closed) this.state.closed.right = true;
     if (this.opts.solo) {
-      // 別の窓: そのビューだけを真ん中に
-      for (const id of this.views.keys()) this.state.place[id] = id === this.opts.solo ? 'center' : 'hidden';
+      // 別の窓: そのビュー（まとめて出したならその組）だけを真ん中に
+      const group = this.soloGroup();
+      for (const id of this.views.keys()) this.state.place[id] = group.includes(id) ? 'center' : 'hidden';
+      this.seq = [...group, ...this.seq.filter((id) => !group.includes(id))];
       this.state.active.center = this.opts.solo;
     }
   }
@@ -268,6 +272,12 @@ export class Workbench {
     this.seq = [...this.views.keys()];
     this.load();
     this.refresh();
+  }
+
+  // 別の窓に出ているビューの組（1 つだけ出したなら、それだけ）
+  soloGroup() {
+    const g = (this.opts.soloGroup || []).filter((id) => this.views.has(id));
+    return g.length ? g : [this.opts.solo];
   }
 
   regionOf(id) {
@@ -430,7 +440,8 @@ export class Workbench {
     const tools = ids.includes(this.state.active[r]) && this.views.get(this.state.active[r]).tools;
     if (tools) reg.strip.appendChild(tools);
     if (this.opts.solo) {
-      reg.strip.appendChild(h('button', { class: 'btn small', title: '元の窓に戻す', onclick: (ev) => this.tabMenu(ev, ids[0]) }, '元の窓に戻す ▾'));
+      const many = this.soloGroup().length > 1;
+      reg.strip.appendChild(h('button', { class: 'btn small', title: many ? 'タブをまとめて元の窓に戻す' : '元の窓に戻す', onclick: (ev) => this.tabMenu(underButton(ev), this.state.active[r] || ids[0]) }, '元の窓に戻す ▾'));
       return;
     }
     if (ids.length) {
@@ -526,6 +537,7 @@ export class Workbench {
     const cur = this.popped.has(id) ? 'window' : this.state.place[id];
     if (this.opts.solo) {
       popMenu(ev, [
+        this.soloGroup().length > 1 ? ['#', `タブ ${this.soloGroup().length} 枚をまとめて戻す`] : null,
         ['真ん中に戻す', () => this.opts.onDock(id, 'center')],
         ['右に分割して戻す', () => this.opts.onDock(id, 'center2', 'row')],
         ['下に分割して戻す', () => this.opts.onDock(id, 'center2', 'col')],
@@ -546,6 +558,9 @@ export class Workbench {
       to('bottom', null, '下のパネルに置く'),
       to('right', null, '右の欄に置く'),
       cur === 'window' ? null : ['別の窓に出す', () => this.opts.onPopout(id)],
+      cur !== 'window' && this.opts.onPopoutGroup && this.viewsIn(cur).length > 1
+        ? ['この置き場所のタブをまとめて別の窓に出す', () => this.opts.onPopoutGroup(cur), `${this.viewsIn(cur).map((x) => this.views.get(x).title.replace(/（.*$/, '')).join('・')} を 1 つの窓で切り替えて見る`]
+        : null,
       v.home !== cur && !this.closableOf(id) ? [`元の場所（${WB_PLACE_JA[v.home]}）に戻す`, () => this.place(id, v.home)] : null,
       this.closableOf(id) ? ['閉じる', () => this.opts.onCloseView(id)] : null,
       ['-'],
