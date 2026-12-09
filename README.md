@@ -59,6 +59,19 @@ node bin/agentfindings.mjs drawio work/investigation-1/branch.drawio
 node bin/agentfindings.mjs new work/investigation-1/investigation.json --title "heap_insert はどこから呼ばれるか"
 ```
 
+### はじめての調査（最初の 5 分）
+
+1. 調査のフォルダに、書き方の例が入った記録のひな形を作る:
+   `afind new work/q1/investigation.json --example --question "heap_insert はどこから呼ばれるか"`
+2. コードを読む CLI の出力を `--json` で同じフォルダに置く（索引の新しさが分かるよう `status --json` も）。
+   1 行に JSON が 1 つずつ並ぶ検索の出力（`rg --json` など）は入力にならない。見つけた行は、主張の根拠に `file:line` で書く
+3. 「（例）」で始まる文を、調べたことに書き換える（残っていると `check` が知らせる）
+4. `afind check work/q1` で、根拠の無い「確かめた」や読み込めていない入力が無いかを見る
+5. `afind open work/q1 --root <コードのフォルダ>` で見る（ブラウザなら `serve`）。図解を書いたら
+   `afind shot work/q1 --step all` で重なり・はみ出しを確かめてから見せる
+
+記録の欄の意味は [docs/investigation-format.md](docs/investigation-format.md)。
+
 入力なしで `build` すると、ファイルをブラウザに落として読む空の画面ができる。ファイルはブラウザの
 中で読むだけで、どこにも送らない。
 
@@ -192,7 +205,7 @@ WebView2 Runtime 自体の更新や診断データは Windows の設定に従う
 
 1. 調査ごとにフォルダを作る（例 `work/<調査の名前>/`）
 2. コードを読む CLI の出力を `--json` でそこに保存する。最初に `status --json` も保存する
-3. `agentfindings new` で記録を作り、結論・主張・読んだ範囲・まだ分からないことを書く。文字だけで追いにくい所は、図解（`explain.json`）を場面ごとに書き、`agentfindings shot` で写真と置き方の数字（重なり・はみ出しなど）を見ながら座標を直す
+3. `agentfindings new`（書き方の例も入れるなら `--example`）で記録を作り、結論・主張・読んだ範囲・まだ分からないことを書く。文字だけで追いにくい所は、図解（`explain.json`）を場面ごとに書き、`agentfindings shot` で写真と置き方の数字（重なり・はみ出しなど）を見ながら座標を直す
 4. `agentfindings check` で確かめてから、`agentfindings build` か `serve` で人に見せる
 5. 人が付けた判断（`agentfindings.review.json`）は、次のセッションで入力に入れて読む
 
