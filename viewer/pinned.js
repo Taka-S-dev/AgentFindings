@@ -57,6 +57,8 @@ export class PinnedCode {
       theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
       messages: MESSAGES_JA,
       navigateOnClick: 'mod',
+      // 定義が複数あっても Ctrl+クリック・F12 は近いほうへ飛ぶ（ほかの数は知らせる。一覧は Alt+F12）
+      multipleDefinitions: 'goto',
       ariaLabel: `固定したコード ${this.label}`,
       wordHighlights: wordHighlightsFor(this.app),
       columnRulers: columnRulersFor(this.app),

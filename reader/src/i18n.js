@@ -3,6 +3,7 @@
 export const MESSAGES_EN = {
   loading: 'Loading…',
   noDefinition: 'No definition found for “{0}”',
+  otherDefinitions: '“{0}” has {1} more definitions ({2} lists them all)',
   noReferences: 'No references found for “{0}”',
   noWord: 'Put the cursor on a name first',
   definitions: '{0} definitions',
@@ -202,6 +203,7 @@ export const MESSAGES_EN = {
 export const MESSAGES_JA = {
   loading: '読んでいる…',
   noDefinition: '「{0}」の定義が見つからない',
+  otherDefinitions: '「{0}」の定義はほかに {1} か所ある（{2} で全部を並べる）',
   noReferences: '「{0}」を使っている所が見つからない',
   noWord: '先に名前の上にカーソルを置く',
   definitions: '定義 {0} 個',

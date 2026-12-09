@@ -688,6 +688,23 @@ export async function run(outDir) {
     })()`);
     check('the command list names each command with its keys', !!palette.want && palette.row.startsWith(palette.want) && /Ctrl\+K Ctrl\+M/.test(palette.row), JSON.stringify(palette));
 
+    // Several definitions with multipleDefinitions 'goto': jump to the one in the same file and say how many others
+    const multi = await evaluate(`(async () => {
+      const r = window.reader;
+      await r.open('src/ops.c');
+      r.options.multipleDefinitions = 'goto';
+      const p = r.registerProvider('definition', () => [{ uri: 'lib/other.c', line: 3 }, { uri: 'src/ops.c', line: 2 }], { priority: 100 });
+      let line = 1;
+      while (line < r.doc.lineCount && !/[A-Za-z_]/.test(r.doc.getLine(line))) line++;
+      const ch = r.doc.getLine(line).search(/[A-Za-z_]/);
+      await r.goToDefinition({ line, ch });
+      const out = { uri: r.uri, line: r.getCursor().line, peek: !!r.peekWidget, msg: (document.querySelector('.cr-message') || {}).textContent || '' };
+      p.dispose();
+      r.options.multipleDefinitions = 'peek';
+      r.closePeek();
+      return out; })()`);
+    check('several definitions with goto jump to the same file and say so', multi.uri === 'src/ops.c' && !multi.peek && /ほかに 1 か所|1 more definition/.test(multi.msg), JSON.stringify(multi));
+
     // A slow open that finishes after a fast one does not win
     const race = await evaluate(`(async () => {
       const r = window.reader;

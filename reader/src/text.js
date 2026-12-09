@@ -178,3 +178,26 @@ export function useKind(line, name, ch) {
   if (/^\(/.test(after)) return 'call';
   return 'read';
 }
+
+// Of several definitions, the one closest to the file being read: the same file first, then the
+// one sharing the most leading folders. Ties keep the providers' order. Returns -1 for none.
+export function nearestLocation(fromUri, locations) {
+  const parts = (u) => String(u || '').split(/[\/]/);
+  const from = parts(fromUri);
+  let best = -1;
+  let bestScore = -1;
+  locations.forEach((l, i) => {
+    let score;
+    if (!l.uri || l.uri === fromUri) score = Infinity;
+    else {
+      const p = parts(l.uri);
+      score = 0;
+      while (score < p.length - 1 && score < from.length - 1 && p[score] === from[score]) score++;
+    }
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  });
+  return best;
+}

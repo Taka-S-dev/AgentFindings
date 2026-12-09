@@ -9,7 +9,7 @@
 // of data is a provider the host registers.
 
 import { Emitter, Disposable } from './events.js';
-import { TextDocument, cmpPos, minPos, maxPos, samePos, isWordChar } from './text.js';
+import { TextDocument, cmpPos, minPos, maxPos, samePos, isWordChar, nearestLocation } from './text.js';
 import { tokenClass } from './monarch.js';
 import { registerLanguage, getLanguage, detectLanguage, tokenizerFor, forgetTokenizer, languageIds } from './registry.js';
 import { analyzeSteps, emptyStructure, scopesAt } from './structure.js';
@@ -55,6 +55,9 @@ const DEFAULTS = {
   contextMenu: true,
   keymap: 'default', // 'default' | 'vim' | false
   navigateOnClick: 'mod', // 'mod' (Ctrl/Cmd+click) | 'click' | false
+  // Go to Definition (and the click) when a name has several definitions: 'peek' lists them,
+  // 'goto' jumps to the nearest one (same file, then the closest folder) and says how many others
+  multipleDefinitions: 'peek',
   hover: { enabled: true, delay: 300, switchDelay: 90, hidingDelay: 300, sticky: true, loadingDelay: 250 },
   overscan: 12,
   maxPreviewLines: 14,
@@ -878,6 +881,13 @@ export class CodeReader {
     if (ev.defaultPrevented) return;
     if (!locations.length) return this.showMessage(this.t('noDefinition', ctx.word), pos);
     if (locations.length === 1) return this.navigate(locations[0], { reason: 'definition', tag: true });
+    if (this.options.multipleDefinitions === 'goto') {
+      const i = nearestLocation(this.uri, locations);
+      const ok = await this.navigate(locations[i], { reason: 'definition', tag: true });
+      // Do not hide that the name was ambiguous: the jump is a guess among several
+      if (ok) this.showMessage(this.t('otherDefinitions', ctx.word, locations.length - 1, this.keymap.keysFor('peekDefinition')[0] || this.t('peekDefinition')), this.sel.head);
+      return ok;
+    }
     this.peek(pos, locations, { title: ctx.word, kind: 'definitions' });
   }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Emitter, Disposable } from '../src/events.js';
-import { TextDocument, useKind } from '../src/text.js';
+import { TextDocument, useKind, nearestLocation } from '../src/text.js';
 import { compileLanguage, LineTokenizer, tokenizeLine } from '../src/monarch.js';
 import { C_LANGUAGE, PYTHON_LANGUAGE, JS_LANGUAGE, languageForPath } from '../src/languages.js';
 import { analyzeStructure, scopesAt } from '../src/structure.js';
@@ -492,4 +492,12 @@ test('useKind: how a line uses a name, from its text', () => {
   // the column picks which occurrence counts
   assert.equal(useKind('  a = a + 1;', 'a', 2), 'write');
   assert.equal(useKind('  a = a + 1;', 'a', 6), 'read');
+});
+
+test('nearestLocation prefers the same file, then the closest folder', () => {
+  const locs = [{ uri: 'a/x/f.c', line: 1 }, { uri: 'b/y/g.c', line: 2 }, { uri: 'b/y/h.c', line: 3 }];
+  assert.equal(nearestLocation('b/y/h.c', locs), 2);
+  assert.equal(nearestLocation('b/y/z.c', locs), 1);
+  assert.equal(nearestLocation('c/q.c', locs), 0);
+  assert.equal(nearestLocation('c/q.c', []), -1);
 });
