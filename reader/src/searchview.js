@@ -21,7 +21,7 @@ import { el, clear } from './dom.js';
 import { installStyles } from './styles.js';
 import { MESSAGES_EN, format } from './i18n.js';
 import { defaultIcon, chevron, symbolIcon } from './icons.js';
-import { fuzzyMatch } from './fuzzy.js';
+import { FolderScope } from './folderscope.js';
 
 const MAX_TABS = 10;
 const MAX_ROWS = 4000;
@@ -57,25 +57,6 @@ export function matchesFilter(terms, path, text) {
     if (hit === t.not) return false;
   }
   return true;
-}
-
-function highlightPositions(text, positions) {
-  if (!positions || !positions.length) return [text];
-  const set = new Set(positions);
-  const out = [];
-  let buf = '';
-  let on = false;
-  for (let i = 0; i < text.length; i++) {
-    const hit = set.has(i);
-    if (hit !== on && buf) {
-      out.push(on ? el('b', null, buf) : buf);
-      buf = '';
-    }
-    on = hit;
-    buf += text[i];
-  }
-  if (buf) out.push(on ? el('b', null, buf) : buf);
-  return out;
 }
 
 // The name shown for a file's encoding
@@ -123,6 +104,7 @@ export class SearchView {
 
   dispose() {
     for (const tab of this.tabs) if (tab.ac) tab.ac.abort();
+    this.scope.dispose();
     this.events.clear();
     this.root.remove();
   }
@@ -206,11 +188,13 @@ export class SearchView {
     this.list.addEventListener('keydown', (ev) => this._key(ev));
     this.list.addEventListener('click', (ev) => this._click(ev));
     // Where to search: all folders, or the ones chosen in a fzf-like picker (opts.dirs)
-    this.paths = [];
-    this.scopeRow = el('div', { class: 'cr-s-scope-row' });
-    this.scopeRow.hidden = !o.dirs;
-    this.root.append(box, this.scopeRow, this.more, this.tabsEl, this.status, tools, this.chips, this.list);
-    this._renderScope();
+    this.scope = new FolderScope({ dirs: () => (o.dirs ? o.dirs() : []), messages: o.messages, styles: false, onClose: () => this.input.focus() });
+    this.scope.root.hidden = !o.dirs;
+    this.scope.on('change', (ev) => {
+      this.events.emit('pathsChange', { paths: ev.paths });
+      if (!this._holdSearch && this.input.value) this.search({ replace: true });
+    });
+    this.root.append(box, this.scope.root, this.more, this.tabsEl, this.status, tools, this.chips, this.list);
     this.chips.hidden = !(o.toggles && o.toggles.length);
     this.host.appendChild(this.root);
     this._render();
@@ -218,141 +202,22 @@ export class SearchView {
 
   // ---- where to search
 
+  get paths() {
+    return this.scope.paths;
+  }
+
   setPaths(paths, run = true) {
-    this.paths = [...new Set((paths || []).filter(Boolean))];
-    if (this.paths.length) this.recentPaths = [...this.paths, ...(this.recentPaths || []).filter((p) => !this.paths.includes(p))].slice(0, 12);
-    this._renderScope();
-    this.events.emit('pathsChange', { paths: [...this.paths] });
-    if (run && this.input.value) this.search({ replace: true });
-  }
-
-  _renderScope() {
-    clear(this.scopeRow);
-    this.scopeRow.appendChild(el('span', { class: 'cr-s-scope-label' }, this.t('searchIn')));
-    if (!this.paths.length) this.scopeRow.appendChild(el('button', { class: 'cr-s-path cr-s-all', title: this.t('pickFolders'), onclick: () => this.pickFolders() }, this.t('allFolders')));
-    for (const p of this.paths) {
-      this.scopeRow.appendChild(el('span', { class: 'cr-s-path', title: p },
-        el('span', { class: 'cr-s-path-name', onclick: () => this.pickFolders() }, p.split('/').slice(-2).join('/')),
-        el('button', { class: 'cr-s-path-x', title: this.t('close'), 'aria-label': this.t('close'), onclick: () => this.setPaths(this.paths.filter((x) => x !== p)) }, '×')));
-    }
-    this.scopeRow.appendChild(el('button', { class: 'cr-toggle cr-s-pick', title: this.t('pickFolders'), 'aria-label': this.t('pickFolders'), onclick: () => this.pickFolders() }, '⌕'));
-  }
-
-  // fzf-like: type to narrow (letters in order), Up/Down, Tab marks several, Enter applies, Escape closes
-  async pickFolders() {
-    if (this.picker) {
-      this.picker.input.focus();
-      return;
-    }
-    const box = el('div', { class: 'cr-s-picker', role: 'dialog' });
-    const input = el('input', { type: 'text', class: 'cr-s-input', placeholder: this.t('folderPlaceholder'), 'aria-label': this.t('pickFolders'), spellcheck: 'false' });
-    const list = el('div', { class: 'cr-s-plist', role: 'listbox' });
-    const foot = el('div', { class: 'cr-s-pfoot' });
-    box.append(input, list, foot);
-    this.scopeRow.after(box);
-    const marked = new Set(this.paths);
-    const state = { input, box, rows: [], index: 0, all: null };
-    this.picker = state;
-    const render = () => {
-      const q = input.value.trim();
-      clear(list);
-      let rows;
-      if (!state.all) rows = [];
-      else if (!q) {
-        const recent = (this.recentPaths || []).filter((p) => state.all.includes(p));
-        rows = [...recent.map((p) => ({ p, pos: [], recent: true })), ...state.all.filter((p) => !recent.includes(p)).slice(0, 300).map((p) => ({ p, pos: [] }))];
-      } else {
-        rows = [];
-        for (const p of state.all) {
-          const name = p.split('/').pop();
-          const a = fuzzyMatch(q, name);
-          const b = a ? null : fuzzyMatch(q, p);
-          if (!a && !b) continue;
-          const off = p.length - name.length;
-          rows.push({ p, score: a ? a.score + 40 - p.split('/').length : b.score - p.split('/').length, pos: a ? a.positions.map((x) => x + off) : b.positions });
-        }
-        rows.sort((x, y) => y.score - x.score || x.p.length - y.p.length);
-        rows = rows.slice(0, 300);
-      }
-      state.rows = rows;
-      state.index = Math.min(state.index, Math.max(0, rows.length - 1));
-      if (!state.all) list.appendChild(el('div', { class: 'cr-ex-empty' }, this.t('loading')));
-      else if (!rows.length) list.appendChild(el('div', { class: 'cr-ex-empty' }, this.t('noResults')));
-      rows.forEach((r, i) => {
-        const row = el('div', { class: `cr-s-prow${i === state.index ? ' cr-s-pcur' : ''}`, role: 'option', 'aria-selected': String(marked.has(r.p)), onmousedown: (ev) => {
-          ev.preventDefault();
-          state.index = i;
-          if (ev.ctrlKey || ev.metaKey) {
-            toggle(r.p);
-            render();
-          } else apply(r.p);
-        } },
-        el('span', { class: 'cr-s-pmark' }, marked.has(r.p) ? '●' : ''),
-        defaultIcon({ name: r.p.split('/').pop(), dir: true }),
-        el('span', { class: 'cr-ex-name' }, highlightPositions(r.p, r.pos)),
-        r.recent ? el('span', { class: 'cr-ex-detail' }, this.t('recent')) : null);
-        list.appendChild(row);
-      });
-      foot.textContent = this.t('pickerHelp', marked.size);
-      const cur = list.querySelector('.cr-s-pcur');
-      if (cur) cur.scrollIntoView({ block: 'nearest' });
-    };
-    const toggle = (p) => {
-      if (marked.has(p)) marked.delete(p);
-      else marked.add(p);
-    };
-    const close = () => {
-      box.remove();
-      this.picker = null;
-      this.input.focus();
-    };
-    const apply = (p) => {
-      const chosen = marked.size ? [...marked] : p ? [p] : [];
-      close();
-      this.setPaths(chosen);
-    };
-    input.addEventListener('input', () => {
-      state.index = 0;
-      render();
-    });
-    input.addEventListener('keydown', (ev) => {
-      const cur = state.rows[state.index];
-      if (ev.key === 'ArrowDown' || (ev.ctrlKey && ev.key === 'n')) {
-        ev.preventDefault();
-        state.index = Math.min(state.rows.length - 1, state.index + 1);
-        render();
-      } else if (ev.key === 'ArrowUp' || (ev.ctrlKey && ev.key === 'p')) {
-        ev.preventDefault();
-        state.index = Math.max(0, state.index - 1);
-        render();
-      } else if (ev.key === 'Tab') {
-        ev.preventDefault();
-        if (cur) toggle(cur.p);
-        state.index = Math.min(state.rows.length - 1, state.index + (ev.shiftKey ? -1 : 1));
-        render();
-      } else if (ev.key === 'Enter') {
-        ev.preventDefault();
-        apply(cur ? cur.p : null);
-      } else if (ev.key === 'Escape') {
-        ev.preventDefault();
-        close();
-      } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Backspace' && !input.value) {
-        ev.preventDefault();
-        close();
-        this.setPaths([]);
-      }
-    });
-    input.addEventListener('blur', () => setTimeout(() => {
-      if (this.picker === state && !box.contains(document.activeElement)) close();
-    }, 150));
-    render();
-    input.focus();
+    // run false: only change where to search (the next search uses it)
+    this._holdSearch = !run;
     try {
-      state.all = (await this.opts.dirs()) || [];
-    } catch (e) {
-      state.all = [];
+      this.scope.setPaths(paths);
+    } finally {
+      this._holdSearch = false;
     }
-    if (this.picker === state) render();
+  }
+
+  pickFolders() {
+    return this.scope.pick();
   }
 
   // ---- searching

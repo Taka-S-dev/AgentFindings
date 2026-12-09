@@ -17,5 +17,6 @@ export { analyzeStructure } from './structure.js';
 export { FileExplorer } from './explorer.js';
 export { fileKind, symbolIcon } from './icons.js';
 export { SearchView, parseResultFilter, matchesFilter } from './searchview.js';
+export { FolderScope } from './folderscope.js';
 export { parseFileLine } from './quick.js';
 export { CallTree } from './calltree.js';

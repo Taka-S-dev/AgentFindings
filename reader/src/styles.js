@@ -324,16 +324,18 @@ export const READER_CSS = `
   display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;
   background: var(--cr-widget-bg); color: var(--cr-fg); font: 13px/1.5 var(--cr-ui-font);
 }
-.cr-search [hidden] { display: none !important; }
-.cr-search button { font: inherit; color: inherit; }
+.cr-search [hidden], .cr-scope [hidden] { display: none !important; }
+.cr-search button, .cr-scope button { font: inherit; color: inherit; }
 .cr-s-box { display: flex; align-items: center; gap: 2px; margin: 8px 8px 0; padding: 0 2px 0 0; border: 1px solid var(--cr-widget-border); border-radius: 3px; background: var(--cr-input-bg); }
 .cr-s-box:focus-within { border-color: var(--cr-accent); }
 .cr-s-box .cr-s-input { border: 0; background: none; }
 .cr-s-input { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--cr-widget-border); border-radius: 3px; background: var(--cr-input-bg); color: var(--cr-fg); font: 13px var(--cr-ui-font); outline: none; }
 .cr-s-input:focus { border-color: var(--cr-accent); }
-.cr-search .cr-toggle { flex: none; border: 1px solid transparent; background: none; border-radius: 3px; padding: 0 5px; height: 22px; min-width: 22px; cursor: pointer; font: 12px var(--cr-font); color: var(--cr-muted); }
-.cr-search .cr-toggle:hover { background: var(--cr-hover-row); color: var(--cr-fg); }
-.cr-search .cr-toggle[aria-pressed="true"] { border-color: var(--cr-accent); background: rgba(55, 148, 255, 0.2); color: var(--cr-fg); }
+.cr-search .cr-toggle, .cr-scope .cr-toggle { flex: none; border: 1px solid transparent; background: none; border-radius: 3px; padding: 0 5px; height: 22px; min-width: 22px; cursor: pointer; font: 12px var(--cr-font); color: var(--cr-muted); }
+.cr-search .cr-toggle:hover, .cr-scope .cr-toggle:hover { background: var(--cr-hover-row); color: var(--cr-fg); }
+.cr-search .cr-toggle[aria-pressed="true"], .cr-scope .cr-toggle[aria-pressed="true"] { border-color: var(--cr-accent); background: rgba(55, 148, 255, 0.2); color: var(--cr-fg); }
+/* A FolderScope on its own (in a search view it takes the view's font and colors) */
+.cr-scope { color: var(--cr-fg); font-family: var(--cr-ui-font, system-ui, sans-serif); }
 .cr-s-scope-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 5px 8px 0; font-size: 12px; }
 .cr-s-scope-label { color: var(--cr-muted); margin-right: 2px; }
 .cr-s-path { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; border: 1px solid var(--cr-widget-border); border-radius: 10px; padding: 0 2px 0 8px; height: 21px; background: none; cursor: pointer; font: 12px var(--cr-font); color: var(--cr-fg); }
@@ -341,7 +343,7 @@ export const READER_CSS = `
 .cr-s-path-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cr-s-path-x { border: 0; background: none; cursor: pointer; color: var(--cr-muted); padding: 0 4px; border-radius: 8px; }
 .cr-s-path-x:hover { background: var(--cr-hover-row); color: var(--cr-fg); }
-.cr-search .cr-s-pick { height: 21px; }
+.cr-scope .cr-s-pick { height: 21px; }
 .cr-s-picker { margin: 4px 8px 0; padding: 6px; border: 1px solid var(--cr-accent); border-radius: 4px; background: var(--cr-bg); box-shadow: var(--cr-widget-shadow); }
 .cr-s-picker .cr-s-input { width: 100%; box-sizing: border-box; }
 .cr-s-plist { max-height: 260px; overflow: auto; margin-top: 4px; scrollbar-width: thin; scrollbar-color: var(--cr-slider) transparent; }

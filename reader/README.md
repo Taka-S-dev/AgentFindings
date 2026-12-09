@@ -185,6 +185,15 @@ const sv = new SearchView(element, {
 sv.on('open', (ev) => reader.open(ev.path, { line: ev.line, ch: ev.ch, endCh: ev.endCh, select: true }));
 ```
 
+「探す場所」の行と選ぶ画面だけを、ほかの一覧の上にも置ける（`SearchView` の中もこれを使っている）:
+
+```js
+import { FolderScope } from './dist/code-reader.js';
+const scope = new FolderScope({ dirs: async () => ['src', 'src/backend'], messages: MESSAGES_JA, theme: 'dark' });
+element.append(scope.root);
+scope.on('change', ({ paths }) => runAgain(paths));   // 選んだフォルダ（空ならすべて）
+```
+
 ## そのほか
 
 - `reader.addZone({ afterLine, height, node })`: 行のあいだに要素を挟む（ピークもこれで作っている）
