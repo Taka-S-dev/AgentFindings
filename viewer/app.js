@@ -1610,6 +1610,16 @@ export class App {
     this.codeView.open(file, line || 1, {});
   }
 
+  // 一覧や帯で押したもの: 選んで右に詳細を出し、図が隠れていても下のコードの欄でその行を開く。
+  // file を渡せばその行を、無ければ選んだものの場所（主張なら最初の根拠）を開く
+  showInCode(sel, file, line) {
+    this.select(sel);
+    this.wb.reveal('details');
+    this.keepSelUntil = Date.now() + 1500;
+    if (file) this.openCodeFor({ type: 'loc', file, line });
+    else this.openCodeFor(sel);
+  }
+
   // コードの欄から選ぶ（コードの欄は開き直さない）
   selectFromCode(sel) {
     this.fromCode = true;
@@ -1974,7 +1984,7 @@ export class App {
     const stale = this.model.freshness.state === 'stale';
     const full = locText(file, line);
     const text = short && file ? locText(file.split('/').pop(), line) : full;
-    return h('button', { class: `loc${stale ? ' stale' : ''}${short ? ' short' : ''}`, title: `${full}${stale ? '（索引が古い。この位置はずれているかもしれない）' : ''}。クリックで詳しく`, onclick: (ev) => { ev.stopPropagation(); this.select({ type: 'loc', file, line }); } }, text || label || '?');
+    return h('button', { class: `loc${stale ? ' stale' : ''}${short ? ' short' : ''}`, title: `${full}${stale ? '（索引が古い。この位置はずれているかもしれない）' : ''}。クリックで詳しく、コードの欄でその行を開く`, onclick: (ev) => { ev.stopPropagation(); this.showInCode({ type: 'loc', file, line }); } }, text || label || '?');
   }
 
   editorLink(file, line) {

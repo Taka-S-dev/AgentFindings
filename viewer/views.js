@@ -223,7 +223,7 @@ export function claimRow(app, c) {
   ta.addEventListener('change', () => app.setReviewClaim(c.id, { comment: ta.value }));
   // キーで判断を付ける: 主張を押すか Tab で移り、j / k で次・前、a 同意・d 疑問・w 違う（もう一度で外す）、
   // Enter で右に詳細と根拠の行、m でメモへ
-  const row = h('div', { class: 'claim', id: `claim-${c.id}`, tabindex: '0', 'aria-label': `主張 ${c.id}: ${c.text}（a 同意・d 疑問・w 違う・Enter 根拠・m メモ・j / k 次・前）` },
+  const row = h('div', { class: 'claim', id: `claim-${c.id}`, tabindex: '0', 'aria-label': `主張 ${c.id}: ${c.text}（a 同意・d 疑問・w 違う・Enter 根拠・m メモ・j / k 次・前）`, title: '押すと右に詳細、下のコードの欄に根拠の行' },
     h('div', null, badge(lbl.text, lbl.cls, lbl.title)),
     h('div', null,
       h('div', { class: 'text' }, c.text, ' ', h('span', { class: 'dim small mono' }, c.id)),
@@ -233,6 +233,8 @@ export function claimRow(app, c) {
       lints.map((l) => h('div', { class: 'warnline small' }, '⚠ ', l.text)),
       rv.verdict && rv.text && rv.text !== c.text ? h('div', { class: 'warnline small', title: `判断を付けたときの文: ${rv.text}` }, '⚠ 判断を付けたあとで、主張の文が書き換わった。付けた判断（', { agree: '同意', doubt: '疑問', wrong: '違う' }[rv.verdict], '）を見直す') : null,
       h('div', { class: 'review' }, h('span', { class: 'small muted' }, '人の判断:'), verdictBtn('agree', '同意'), verdictBtn('doubt', '疑問'), verdictBtn('wrong', '違う'), ta)));
+  // 右に詳細、下のコードの欄に最初の根拠の行
+  const open = () => app.showInCode({ type: 'claim', id: c.id });
   row.addEventListener('keydown', (ev) => {
     if (ev.target !== row || ev.ctrlKey || ev.altKey || ev.metaKey) return;
     const k = ev.key;
@@ -253,17 +255,16 @@ export function claimRow(app, c) {
     else if (k === 'd') set('doubt');
     else if (k === 'w') set('wrong');
     else if (k === 'm') ta.focus();
-    else if (k === 'Enter') {
-      app.select({ type: 'claim', id: c.id });
-      app.wb.reveal('details');
-      const ev0 = c.evidence.find((e) => e.file);
-      if (ev0) {
-        app.keepSelUntil = Date.now() + 1500;
-        app.codeView.open(ev0.file, ev0.line || 1, {});
-      }
-    } else return;
+    else if (k === 'Enter') open();
+    else return;
     ev.preventDefault();
     ev.stopPropagation();
+  });
+  // 主張の文のあたりを押しても Enter と同じ（ボタン・メモ欄・根拠の位置は、それぞれの動きのまま）
+  row.addEventListener('click', (ev) => {
+    if (ev.target.closest('button, textarea, a, input')) return;
+    if (String(window.getSelection() || '')) return; // 文を選んでいるときは開かない
+    open();
   });
   return row;
 }
@@ -433,7 +434,7 @@ export function renderCoverage(el, app) {
       key(pinSample('claim'), 'ほかの主張の根拠'),
       key(pinSample('call'), '呼び出しの行'))
   );
-  page.appendChild(h('div', { class: 'small dim' }, '読んだことは、正しく読めた証明ではない。帯の印を押すと、その関数や主張を右に出す。'));
+  page.appendChild(h('div', { class: 'small dim' }, '読んだことは、正しく読めた証明ではない。帯の印を押すと、その関数や主張を右に出し、下のコードの欄でその行を開く。'));
   const files = new Map();
   const get = (f) => {
     if (!files.has(f)) files.set(f, { segs: [], pins: [] });
@@ -441,10 +442,10 @@ export function renderCoverage(el, app) {
   };
   for (const b of m.bodies) for (const c of b.chunks) get(b.file).segs.push({ a: c.start, b: c.end, cls: c.elided ? 'elided' : 'tool', title: `${b.name} ${c.start}-${c.end}${c.elided ? '（ツールが省略）' : ''}`, node: b.node });
   if (inv) {
-    for (const r of inv.reads) get(r.file).segs.push({ a: r.start, b: r.end, cls: 'agent', title: `読んだ: ${r.start}-${r.end}${r.purpose ? ' ' + r.purpose : ''}` });
-    for (const c of inv.claims) for (const e of c.evidence) if (e.file && e.line) get(e.file).pins.push({ line: e.line, cls: c.status === 'verified' ? 'verified' : 'claim', title: `${c.id}: ${clip(c.text, 80)}`, claim: c.id });
+    for (const r of inv.reads) get(r.file).segs.push({ a: r.start, b: r.end, cls: 'agent', title: `読んだ: ${r.start}-${r.end}${r.purpose ? ' ' + r.purpose : ''}`, purpose: r.purpose });
+    for (const c of inv.claims) for (const e of c.evidence) if (e.file && e.line) get(e.file).pins.push({ line: e.line, cls: c.status === 'verified' ? 'verified' : 'claim', title: `${c.id}: ${clip(c.text, 80)}（押すとコードで開く）`, claim: c.id });
   }
-  for (const e of m.edges) for (const ev of e.evidence) if (ev.file && ev.line && files.has(ev.file)) get(ev.file).pins.push({ line: ev.line, cls: 'call', title: `呼び出し ${ev.line}` });
+  for (const e of m.edges) for (const ev of e.evidence) if (ev.file && ev.line && files.has(ev.file)) get(ev.file).pins.push({ line: ev.line, cls: 'call', title: `呼び出し ${ev.line}（押すとコードで開く）`, edge: e.id });
   if (!files.size) {
     page.appendChild(h('div', { class: 'empty', style: { marginTop: '16px' } }, 'ツールの出力に関数の本文（context）が無く、調査の記録にも読んだ範囲が無い。'));
   }
@@ -459,17 +460,24 @@ export function renderCoverage(el, app) {
     const span = Math.max(1, hi - lo);
     const pct = (x) => `${((x - lo) / span) * 100}%`;
     const track = h('div', { class: 'cov-track' });
+    // 押すと: 選べるもの（関数・主張・矢印）は右に出し、どれも下のコードの欄でその行を開く
+    const openAt = (sel, line) => app.showInCode(sel || { type: 'loc', file, line }, file, line);
     for (const s of f.segs) {
-      track.appendChild(h('div', { class: `cov-seg ${s.cls}`, title: s.title, style: { left: pct(s.a), width: `max(3px, ${((s.b - s.a + 1) / span) * 100}%)` }, onclick: () => (s.node ? app.select({ type: 'node', id: s.node }) : null) }));
+      track.appendChild(h('div', { class: `cov-seg ${s.cls}`, title: s.title, style: { left: pct(s.a), width: `max(3px, ${((s.b - s.a + 1) / span) * 100}%)` }, onclick: () => openAt(s.node ? { type: 'node', id: s.node } : null, s.a) }));
     }
-    for (const p of f.pins) track.appendChild(h('div', { class: `cov-pin ${p.cls}`, title: p.title, style: { left: pct(p.line) }, onclick: () => (p.claim ? app.select({ type: 'claim', id: p.claim }) : null) }));
+    for (const p of f.pins) track.appendChild(h('div', { class: `cov-pin ${p.cls}`, title: p.title, style: { left: pct(p.line) }, onclick: () => openAt(p.claim ? { type: 'claim', id: p.claim } : p.edge ? { type: 'edge', id: p.edge } : null, p.line) }));
+    // エージェントが読んだと書いた範囲は、帯だと細くて押しにくいので、行の範囲でも並べる
+    const reads = f.segs.filter((s) => s.cls === 'agent').sort((x, y) => x.a - y.a);
     const readLines = new Set();
     for (const s of f.segs) if (s.cls !== 'elided') for (let i = s.a; i <= s.b && readLines.size < 200000; i++) readLines.add(i);
     page.appendChild(
       h('div', { class: 'cov-file' },
         h('div', { class: 'fname' }, file, h('span', { class: 'small dim' }, readLines.size ? `  本文 ${readLines.size} 行がツールの出力にある` : '  本文はツールの出力に無い（印の行だけ）')),
         track,
-        h('div', { class: 'cov-scale' }, h('span', null, String(lo)), h('span', null, String(hi))))
+        h('div', { class: 'cov-scale' }, h('span', null, String(lo)), h('span', null, String(hi))),
+        reads.length
+          ? h('div', { class: 'cov-reads small' }, h('span', { class: 'muted' }, '読んだ:'), reads.map((s) => h('button', { class: 'loc', title: `${file}:${s.a}-${s.b}${s.purpose ? ' ' + s.purpose : ''}。押すとコードの欄でその行を開く`, onclick: () => openAt(null, s.a) }, `${s.a}-${s.b}`, s.purpose ? h('span', { class: 'dim' }, ` ${clip(s.purpose, 40)}`) : null)))
+          : null)
     );
   }
   const unread = m.nodes.filter((n) => n.kind === 'func' && !n.bodyRead && !n.flags.trivial);
